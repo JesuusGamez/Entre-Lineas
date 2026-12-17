@@ -1,19 +1,16 @@
 # Entre Líneas — prototipo visual
 
-Primera etapa del sitio de Entre Líneas Concept Store. La portada muestra categorías y servicios; la papelería se abre en una vista aparte. Las demás categorías quedan como «Próximamente».
+Abre `index.html` en un navegador. La portada muestra el concept store; la papelería se abre al seleccionar su categoría. Las otras categorías quedan como «Próximamente».
 
-## Archivos y capas
+## Organización
 
-- `index.html`: estructura y contenido de las vistas.
-- `logo-aje.svg`: versión vectorial limpia del monograma para el encabezado y el banner.
-- `01-tokens.css`: colores, tipografía y ajustes base.
-- `02-layout.css`: encabezado, navegación y distribución de secciones.
-- `03-components.css`: tarjetas, botones, modales y elementos reutilizables.
-- `04-responsive.css`: ajustes para pantallas pequeñas y medianas.
-- `app.js`: navegación, búsqueda, favoritos y carrito de demostración.
+- `styles/tokens.css`: colores, tipografía y estilos base.
+- `styles/layout.css`: encabezado, navegación y composición de portada.
+- `styles/components.css`: tarjetas, iconos, servicios y modales.
+- `styles/responsive.css`: ajustes para móvil y tablet.
+- `scripts/app.js`: navegación y estados demostrativos.
+- `assets/brand/aje-mark.png`: isotipo AJE recortado de la referencia enviada.
+- `assets/images/`: banner y seis fotografías de categorías recortadas de la referencia.
 
-La carpeta `assets/images/` se agregará cuando tengamos las fotografías elegidas para el banner y las categorías. No se usan fotos de stock como si fueran imágenes reales del negocio.
+Las fotografías actuales reproducen las que aparecen en la imagen de referencia. Productos y servicios aún son demostrativos; después podremos incorporar fotografías propias. La base de datos y la autenticación se definirán en una etapa posterior.
 
-## Estado
-
-El catálogo es de ejemplo. Favoritos y carrito se guardan solo en este navegador. Aún no hay base de datos, inicio de sesión real ni pagos; esos pasos quedan para después de aprobar el diseño.
