@@ -31,3 +31,10 @@
 .footer{border-top:1px solid #302b24;padding:22px 0;color:var(--muted);font-size:11px;display:flex;justify-content:space-between}
 }
 
+@layer layout {
+.hero-content{text-align:center}
+.hero:after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,#100f0d 0%,#100f0de8 37%,transparent 70%)}
+.hero-object{display:none}
+.hero-scene{position:absolute;z-index:1;right:0;top:0;width:53%;height:100%;object-fit:cover;object-position:center;mask-image:linear-gradient(90deg,transparent 0%,#000 18%);opacity:.94}
+}
+
