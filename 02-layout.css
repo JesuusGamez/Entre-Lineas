@@ -26,8 +26,6 @@
 .hero-object:after{content:'✦';position:absolute;right:82px;bottom:104px;color:#f4e5bf;font-size:30px;text-shadow:0 0 20px #f6d787}
 .hero-arc{position:absolute;z-index:1;right:8%;bottom:0;width:390px;height:200px;border:1px solid #dfb56b;border-bottom:0;border-radius:50% 50% 0 0;opacity:.75}
 .dots{position:absolute;z-index:3;bottom:12px;left:50%;display:flex;gap:9px}
-.dots i{width:9px;height:9px;border-radius:50%;background:#777}
-.dots i:first-child{background:var(--gold)}
 .footer{border-top:1px solid #302b24;padding:22px 0;color:var(--muted);font-size:11px;display:flex;justify-content:space-between}
 }
 
@@ -35,6 +33,14 @@
 .hero-content{text-align:center}
 .hero:after{content:'';position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,#100f0d 0%,#100f0de8 37%,transparent 70%)}
 .hero-object{display:none}
-.hero-scene{position:absolute;z-index:1;right:0;top:0;width:53%;height:100%;object-fit:cover;object-position:center;mask-image:linear-gradient(90deg,transparent 0%,#000 18%);opacity:.94}
+.hero-slides{position:absolute;z-index:1;right:0;top:0;width:53%;height:100%;mask-image:linear-gradient(90deg,transparent 0%,#000 18%)}
+.hero-scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;opacity:0;transition:opacity .85s ease}
+.hero-scene.is-active{opacity:.94}
+.hero-arrow{position:absolute;z-index:4;top:50%;transform:translateY(-50%);width:38px;height:38px;border:1px solid #e8d39c77;border-radius:50%;background:#17140f9c;color:#f5e7c8;font:300 27px/1 Georgia,serif;cursor:pointer;transition:background .2s,border-color .2s}
+.hero-arrow:hover,.hero-arrow:focus-visible{background:#bd9146;border-color:#f0d38d;color:#15120c}
+.hero-prev{left:17px}.hero-next{right:17px}
+.dots{position:absolute;z-index:5;bottom:12px;left:50%;display:flex;gap:9px;transform:translateX(-50%)}
+.dots button{width:9px;height:9px;padding:0;border:0;border-radius:99px;background:#777;cursor:pointer;transition:width .25s,background .25s}
+.dots button.is-active{width:23px;background:var(--gold)}
 }
 

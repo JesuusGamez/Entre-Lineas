@@ -4,6 +4,6 @@
 }
 
 @layer responsive {
-@media(max-width:650px){.hero-scene{right:-23%;width:78%;opacity:.58}.hero:after{background:linear-gradient(90deg,#100f0d 0%,#100f0de8 45%,#100f0d30 100%)}}
+@media(max-width:650px){.hero-slides{right:-23%;width:78%}.hero-scene.is-active{opacity:.58}.hero-arrow{width:32px;height:32px;font-size:23px}.hero-prev{left:9px}.hero-next{right:9px}.hero:after{background:linear-gradient(90deg,#100f0d 0%,#100f0de8 45%,#100f0d30 100%)}}
 }
 
