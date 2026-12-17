@@ -85,4 +85,19 @@ button{color:inherit;cursor:pointer}
 .cat-copy{padding:12px 15px 13px}
 .category:before{background-size:100% 100%,100% 73%;background-position:center,top}
 }
+@layer components {
+.category{height:125px}
+.cat-symbol{top:auto;bottom:39px;left:14px;width:29px;height:29px}
+.cat-copy{padding:8px 11px 8px}
+.cat-copy strong{font-size:12px;line-height:1.18}
+.soon{font-size:8px;margin-bottom:2px}
+.category:before{background-size:100% 100%,100% 67%;background-position:center,top}
+.category:nth-child(1){--category-photo:url("assets/images/category-jewelry-clean.jpg")}
+.category:nth-child(2){--category-photo:url("assets/images/category-fashion-clean.jpg")}
+.category:nth-child(3){--category-photo:url("assets/images/category-gifts-clean.jpg")}
+.category:nth-child(4){--category-photo:url("assets/images/category-decor-clean.jpg")}
+.category:nth-child(5){--category-photo:url("assets/images/category-stationery-clean.jpg")}
+.category:nth-child(6){--category-photo:url("assets/images/category-crafts-clean.jpg")}
+.section h2{font-family:var(--sans)}
+}
 
