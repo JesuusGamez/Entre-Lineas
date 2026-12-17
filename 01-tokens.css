@@ -1,0 +1,8 @@
+@layer reset, tokens, layout, components, responsive;
+@layer tokens {
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--cream);font:15px var(--sans)}
+button,input{font:inherit}
+}
+
