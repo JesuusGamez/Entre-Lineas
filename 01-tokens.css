@@ -1,8 +1,11 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap');
 @layer reset, tokens, layout, components, responsive;
-@layer tokens {
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;
+@layer reset {
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--cream);font:15px var(--sans)}
 button,input{font:inherit}
+}
+@layer tokens {
+:root{--bg:#100f0d;--panel:#191714;--gold:#dcaf62;--gold2:#f2d9a6;--cream:#f6f1e8;--muted:#aaa298;--line:#39342b;--serif:'Playfair Display',Georgia,serif;--sans:'DM Sans',Arial,sans-serif}
 }
 
