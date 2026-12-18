@@ -1,0 +1,74 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
+import { loadPublicCatalog } from "./actions";
+import type { CatalogProduct } from "./data";
+import { useShopState } from "@/features/shop/ShopStateProvider";
+import styles from "./papeleria.module.css";
+
+const money = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
+
+export function PapeleriaPage({ onBack, initialSearchQuery = "" }: { onBack: () => void; initialSearchQuery?: string }) {
+  const shop = useShopState();
+  const [filter, setFilter] = useState("Todo");
+  const [minPrice, setMinPrice] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [query, setQuery] = useState(initialSearchQuery);
+  const [products, setProducts] = useState<CatalogProduct[]>([]);
+  const [state, setState] = useState<"loading" | "ready" | "setup" | "error">("loading");
+
+  useEffect(() => {
+    let active = true;
+    loadPublicCatalog().then((result) => {
+      if (!active) return;
+      if (!result.configured) setState("setup");
+      else {
+        setProducts(result.products);
+        setState("ready");
+      }
+    }).catch(() => {
+      if (active) setState("error");
+    });
+    return () => { active = false; };
+  }, []);
+
+  const visibleProducts = useMemo(() => products.filter((product) => {
+    const matchesCategory = filter === "Todo" || product.categoryName === filter;
+    const matchesMin = !minPrice || product.price >= Number(minPrice);
+    const matchesMax = !maxPrice || product.price <= Number(maxPrice);
+    const normalizedQuery = query.trim().toLocaleLowerCase("es");
+    const matchesQuery = !normalizedQuery || [product.name, product.variantLabel, product.description, product.categoryName]
+      .some((value) => value.toLocaleLowerCase("es").includes(normalizedQuery));
+    return matchesCategory && matchesQuery && matchesMin && matchesMax;
+  }), [filter, products, query, minPrice, maxPrice]);
+  const sections = ["Todo", ...Array.from(new Set(products.map((product) => product.categoryName))).sort((a, b) => a.localeCompare(b, "es"))];
+
+  return (
+    <main className={styles.page}>
+      <button className={styles.back} type="button" onClick={onBack}>← Volver al inicio</button>
+      <p className={styles.eyebrow}>ENTRE LÍNEAS · CONCEPT STORE</p>
+      <h1>Papelería</h1>
+      <p className={styles.intro}>Ideas, organización y pequeños detalles para acompañar tus días.</p>
+      <form className={styles.catalogSearch} role="search" onSubmit={(event) => event.preventDefault()}><input aria-label="Buscar en papelería" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar cuadernos, agendas, escritura…" />{query && <button type="button" onClick={() => setQuery("")}>Limpiar</button>}</form>
+      <div className={styles.filters} aria-label="Secciones de papelería">
+        {sections.map((section) => <button className={filter === section ? styles.activeFilter : ""} key={section} type="button" onClick={() => setFilter(section)}>{section}</button>)}
+      </div>
+      <div className={styles.priceFilters} aria-label="Filtrar por precio">
+        <span>Precio (COP)</span>
+        <label>Desde<input aria-label="Precio mínimo" type="number" min="0" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} placeholder="0" /></label>
+        <label>Hasta<input aria-label="Precio máximo" type="number" min="0" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} placeholder="Sin límite" /></label>
+        {(minPrice || maxPrice) && <button type="button" onClick={() => { setMinPrice(""); setMaxPrice(""); }}>Limpiar precio</button>}
+      </div>
+
+      {state === "loading" ? <p className={styles.message}>Cargando papelería…</p> : null}
+      {state === "setup" ? <section className={styles.empty}><span aria-hidden="true">✳</span><h2>La tienda está preparando su catálogo.</h2><p>En cuanto conectemos la base de datos, aquí aparecerán los productos disponibles.</p></section> : null}
+      {state === "error" ? <section className={styles.empty}><h2>No pudimos cargar el catálogo.</h2><p>Vuelve a intentarlo en unos minutos.</p></section> : null}
+      {state === "ready" && visibleProducts.length === 0 ? <section className={styles.empty}><span aria-hidden="true">✳</span><h2>{query || filter !== "Todo" || minPrice || maxPrice ? "No encontramos resultados." : "Estamos preparando algo bonito."}</h2><p>{query || filter !== "Todo" || minPrice || maxPrice ? "Prueba otra búsqueda o ajusta los filtros." : "Pronto encontrarás aquí la colección de papelería de Entre Líneas."}</p></section> : null}
+      {state === "ready" && visibleProducts.length > 0 ? <div className={styles.products}>{visibleProducts.map((product) => <article className={styles.product} key={product.id}>
+        <div className={styles.art}>{product.imageUrl ? <Image src={product.imageUrl} alt={product.name} fill sizes="(max-width: 660px) 50vw, 25vw" unoptimized /> : <span>ENTRE LÍNEAS</span>}</div>
+        <div className={styles.productInfo}><small>{product.categoryName}</small><h2>{product.name}</h2>{product.variantLabel && <p className={styles.variant}>{product.variantLabel}</p>}{product.description && <p>{product.description}</p>}<strong>{money.format(product.price)}</strong><div className={styles.productActions}><button type="button" className={styles.addToCart} disabled={product.stock < 1} onClick={() => shop.addToCart(product)}>{product.stock > 0 ? "Agregar al carrito" : "Agotado"}</button><button type="button" className={styles.favoriteButton} aria-label={shop.isFavorite(product.id) ? `Quitar ${product.name} de favoritos` : `Agregar ${product.name} a favoritos`} aria-pressed={shop.isFavorite(product.id)} onClick={() => shop.toggleFavorite(product)}>{shop.isFavorite(product.id) ? "♥" : "♡"}</button></div></div>
+      </article>)}</div> : null}
+    </main>
+  );
+}

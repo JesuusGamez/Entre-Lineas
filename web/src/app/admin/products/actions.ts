@@ -1,0 +1,124 @@
+"use server";
+
+import { revalidatePath, updateTag } from "next/cache";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export type AdminActionState = { message: string; success: boolean };
+const failure = (message: string): AdminActionState => ({ message, success: false });
+
+async function authorizedAdmin() {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return null;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (profile?.role !== "admin") return null;
+  return supabase;
+}
+
+function slugify(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+
+export async function createProductAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const supabase = await authorizedAdmin();
+  if (!supabase) return failure("Inicia sesión con una cuenta administradora para guardar productos.");
+
+  const name = String(formData.get("name") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const categoryId = String(formData.get("category_id") ?? "");
+  const price = Number(formData.get("price"));
+  const stock = Number(formData.get("stock"));
+  const imagePath = String(formData.get("image_path") ?? "").trim() || null;
+  const variantLabel = String(formData.get("variant_label") ?? "").trim();
+  const isActive = formData.get("is_active") === "on";
+
+  if (name.length < 2 || name.length > 120) return failure("El nombre debe tener entre 2 y 120 caracteres.");
+  if (!categoryId) return failure("Selecciona una sección de papelería.");
+  if (!Number.isFinite(price) || price < 0) return failure("Escribe un precio válido en pesos colombianos.");
+  if (!Number.isInteger(stock) || stock < 0) return failure("La cantidad disponible debe ser un número entero igual o mayor que cero.");
+
+  const { data: category } = await supabase.from("categories").select("id").eq("id", categoryId).not("parent_id", "is", null).eq("is_active", true).maybeSingle();
+  if (!category) return failure("La sección seleccionada no está disponible.");
+
+  const { data: insertedProduct, error } = await supabase.from("products").insert({
+    category_id: categoryId,
+    slug: slugify([name, variantLabel].filter(Boolean).join(" ")),
+    name,
+    description,
+    variant_label: variantLabel,
+    price,
+    stock,
+    image_path: imagePath,
+    status: isActive ? "active" : "draft",
+  }).select("id").single();
+  if (error?.code === "23505") return failure("Ya existe un producto con ese nombre. Cambia el nombre para distinguirlo.");
+  if (error) {
+    console.error("[admin/products] Error al insertar producto", { code: error.code, message: error.message, details: error.details });
+    const message = error.code === "42501"
+      ? "Supabase rechazó el permiso para guardar. Cierra sesión y vuelve a entrar con una cuenta administradora."
+      : error.code === "23503"
+        ? "La sección seleccionada ya no está disponible. Actualiza la página y selecciónala de nuevo."
+        : error.code === "42703" || error.code === "PGRST204"
+          ? "La base de datos está desactualizada. Hay que aplicar la migración del catálogo."
+          : `No se pudo guardar el producto (código ${error.code || "desconocido"}). Revisa los registros del servidor.`;
+    return failure(message);
+  }
+  if (!insertedProduct) return failure("Supabase no confirmó el registro del producto. Inténtalo de nuevo.");
+
+  updateTag("catalog");
+  revalidatePath("/admin/products");
+  revalidatePath("/");
+  return { message: "Producto agregado al catálogo.", success: true };
+}
+
+export async function createCategoryAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const supabase = await authorizedAdmin();
+  if (!supabase) return failure("Inicia sesión con una cuenta administradora.");
+  const name = String(formData.get("name") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const parentId = String(formData.get("parent_id") ?? "").trim();
+  if (name.length < 2 || name.length > 80) return failure("El nombre debe tener entre 2 y 80 caracteres.");
+  if (!parentId) return failure("Selecciona la categoría principal (por ejemplo, Papelería o Cuadernos).");
+  const { data: parent } = await supabase.from("categories").select("id,parent_id").eq("id", parentId).eq("is_active", true).maybeSingle();
+  if (!parent) return failure("La categoría principal no existe o está inactiva.");
+  if (parent.parent_id) {
+    const { data: ancestor } = await supabase.from("categories").select("parent_id").eq("id", parent.parent_id).maybeSingle();
+    if (ancestor?.parent_id) return failure("Por ahora la estructura permite categoría y subcategoría; usa la variante del producto para indicar formato y cantidad de hojas.");
+  }
+  const slug = slugify(name);
+  if (!slug) return failure("Escribe un nombre de categoría válido.");
+  const { error } = await supabase.from("categories").insert({ parent_id: parentId, name, slug, description, is_active: true });
+  if (error?.code === "23505") return failure("Ya existe una categoría con ese nombre o identificador.");
+  if (error) return failure("No se pudo guardar la categoría.");
+  updateTag("catalog");
+  return { message: "Categoría agregada.", success: true };
+}
+
+export async function changeUserRoleAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const supabase = await authorizedAdmin();
+  if (!supabase) return failure("Inicia sesión con una cuenta administradora.");
+  const userId = String(formData.get("user_id") ?? "");
+  const role = String(formData.get("role") ?? "");
+  if (!userId || !["admin", "customer"].includes(role)) return failure("Elige un nivel de acceso válido.");
+  const { error } = await supabase.rpc("admin_set_user_role", { p_user_id: userId, p_role: role });
+  if (error) return failure(error.code === "42501" ? "No tienes permiso para cambiar roles." : error.message.includes("last_admin") ? "Debe quedar al menos una persona administradora." : "No se pudo actualizar el acceso.");
+  return { message: "Nivel de acceso actualizado.", success: true };
+}
+
+export async function updateProductAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const supabase = await authorizedAdmin();
+  if (!supabase) return failure("No tienes permisos para editar productos.");
+  const productId = String(formData.get("product_id") ?? "");
+  const price = Number(formData.get("price"));
+  const stock = Number(formData.get("stock"));
+  const status = String(formData.get("status") ?? "");
+  if (!productId || !Number.isFinite(price) || price < 0) return failure("Escribe un precio válido en pesos colombianos.");
+  if (!Number.isInteger(stock) || stock < 0) return failure("El inventario debe ser un número entero igual o mayor que cero.");
+  if (!["active", "draft", "archived"].includes(status)) return failure("Elige un estado válido.");
+  const { error } = await supabase.from("products").update({ price, stock, status }).eq("id", productId);
+  if (error) return failure("No se pudieron guardar los cambios.");
+  updateTag("catalog");
+  return { message: "Producto actualizado.", success: true };
+}
