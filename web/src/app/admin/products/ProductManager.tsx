@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { FormEvent, startTransition, useActionState, useEffect, useRef, useState } from "react";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { createProductAction, updateProductAction, type AdminActionState } from "./actions";
 import styles from "./admin.module.css";
 
-export type ProductCategory = { id: string; name: string };
+export type ProductCategory = { id: string; name: string; subcategories: { id: string; name: string }[] };
 export type CategoryParent = { id: string; name: string; depth: number };
 export type AdminProduct = {
   id: string; name: string; description: string; price: number; currency: string;
@@ -31,42 +30,12 @@ function ProductEditor({ product }: { product: AdminProduct }) {
 
 export function ProductManager({ products, categories, loadError }: { products: AdminProduct[]; categories: ProductCategory[]; loadError: boolean }) {
   const [state, formAction, pending] = useActionState(createProductAction, initialState);
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState("");
+  const [selectedCategoryId, setSelectedCategoryId] = useState(categories[0]?.id ?? "");
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     if (state.success) formRef.current?.reset();
   }, [state]);
-
-  async function handleCreate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setUploadError("");
-    const form = event.currentTarget;
-    if (!form.reportValidity()) return;
-    const formData = new FormData(form);
-    const file = formData.get("image_file");
-    let imagePath = "";
-
-    if (file instanceof File && file.size > 0) {
-      if (file.size > 5 * 1024 * 1024) { setUploadError("La imagen no puede pesar más de 5 MB."); return; }
-      const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
-      const extension = extensions[file.type];
-      if (!extension) { setUploadError("Usa una imagen JPG, PNG o WebP."); return; }
-      const supabase = createSupabaseBrowserClient();
-      if (!supabase) { setUploadError("La conexión con Supabase no está configurada."); return; }
-      setUploading(true);
-      const path = `${crypto.randomUUID()}.${extension}`;
-      const { error } = await supabase.storage.from("product-images").upload(path, file, { contentType: file.type, upsert: false });
-      setUploading(false);
-      if (error) { setUploadError("No se pudo subir la foto. Revisa tu sesión e inténtalo de nuevo."); return; }
-      imagePath = path;
-    }
-
-    formData.delete("image_file");
-    formData.set("image_path", imagePath);
-    startTransition(() => formAction(formData));
-  }
 
   return <main className={styles.shell}>
     <header className={styles.header}><Link href="/admin">← Panel de administración</Link><span>ENTRE LÍNEAS · ADMINISTRACIÓN</span></header>
@@ -74,15 +43,17 @@ export function ProductManager({ products, categories, loadError }: { products: 
 
     <section className={styles.panel} id="crear-producto">
       <div className={styles.panelHeading}><h2>Agregar producto</h2><p>Los cambios se reflejan en el catálogo después de guardar.</p></div>
-      {categories.length === 0 ? <p className={styles.error}>No encontramos secciones. La migración inicial de la base de datos debe estar aplicada.</p> : <form ref={formRef} className={styles.createForm} onSubmit={handleCreate}>
+      {categories.length === 0 ? <p className={styles.error}>No encontramos categorías con subcategorías activas. Crea una subcategoría en el panel antes de registrar el producto.</p> : <form ref={formRef} action={formAction} className={styles.createForm}>
         <label>Nombre del producto<input name="name" required minLength={2} maxLength={120} placeholder="Ej. Cuaderno"/></label>
-        <label>Sección<select name="category_id" required defaultValue=""><option value="" disabled>Selecciona una sección</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+        <label>Categoría<select name="parent_category_id" required value={selectedCategoryId} onChange={(event) => setSelectedCategoryId(event.target.value)}><option value="" disabled>Selecciona una categoría</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+        <label>Subcategoría<select key={selectedCategoryId} name="category_id" required defaultValue=""><option value="" disabled>Selecciona una subcategoría</option>{(categories.find((category) => category.id === selectedCategoryId)?.subcategories ?? []).map((subcategory) => <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>)}</select></label>
         <label>Precio (COP)<input type="number" name="price" required min="0" step="100" placeholder="35000"/></label>
         <label>Unidades disponibles<input type="number" name="stock" required min="0" step="1" defaultValue="0"/></label>
         <label>Presentación o variante<input name="variant_label" maxLength={100} placeholder="Ej. Cuadriculado · 100 hojas"/><small>Opcional. Cada presentación usa su propio precio y stock.</small></label>
-        <details className={`${styles.wide} ${styles.optionalDetails}`}><summary>Agregar descripción y foto (opcional)</summary><div className={styles.optionalFields}><label>Descripción<textarea name="description" maxLength={1000} rows={3} placeholder="Describe brevemente el producto"/></label><label>Foto del producto<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"/><small>JPG, PNG o WebP · máximo 5 MB</small></label></div></details>
+        <label className={styles.wide}>Descripción<textarea name="description" maxLength={1000} rows={3} placeholder="Describe brevemente el producto"/></label>
+        <label className={styles.wide}>Foto del producto<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"/><small>Opcional · JPG, PNG o WebP · máximo 4 MB</small></label>
         <label className={`${styles.checkLabel} ${styles.wide}`}><input type="checkbox" name="is_active" defaultChecked/><span>Publicar al guardar</span></label>
-        <div className={styles.formFooter}><button type="submit" className={styles.primary} disabled={pending || uploading}>{uploading ? "Subiendo imagen…" : pending ? "Guardando…" : "Agregar producto"}</button>{(state.message || uploadError) && <p className={state.success && !uploadError ? styles.success : styles.error} role="status">{uploadError || state.message}</p>}</div>
+        <div className={styles.formFooter}><button type="submit" className={styles.primary} disabled={pending}>{pending ? "Guardando producto…" : "Agregar producto"}</button>{state.message && <p className={state.success ? styles.success : styles.error} role="status">{state.message}</p>}</div>
       </form>}
     </section>
 

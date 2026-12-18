@@ -27,7 +27,7 @@ export default async function AdminProductsPage() {
 
   const [{ data: rows, error }, { data: categories }] = await Promise.all([
     supabase.from("products").select("id,name,description,variant_label,price,currency,stock,image_path,status,category_id,categories(name)").order("created_at", { ascending: false }),
-    supabase.from("categories").select("id,name,parent:categories!categories_parent_id_fkey(name)").not("parent_id", "is", null).eq("is_active", true).order("sort_order"),
+    supabase.from("categories").select("id,name,parent_id").eq("is_active", true).order("sort_order").order("name"),
   ]);
 
   const products: AdminProduct[] = (rows ?? []).map((row) => {
@@ -48,10 +48,17 @@ export default async function AdminProductsPage() {
       categoryName: category?.name ?? "Papelería",
     };
   });
-  const categoryOptions: ProductCategory[] = (categories ?? []).map((row) => {
-    const parent = row.parent as unknown as { name: string } | null;
-    return { id: row.id, name: parent ? `${parent.name} / ${row.name}` : row.name };
-  });
+  const allCategories = categories ?? [];
+  const categoryOptions: ProductCategory[] = allCategories
+    .filter((row) => !row.parent_id)
+    .map((row) => ({
+      id: row.id,
+      name: row.name,
+      subcategories: allCategories
+        .filter((subcategory) => subcategory.parent_id === row.id)
+        .map((subcategory) => ({ id: subcategory.id, name: subcategory.name })),
+    }))
+    .filter((category) => category.subcategories.length > 0);
 
   return <ProductManager products={products} categories={categoryOptions} loadError={Boolean(error)} />;
 }
