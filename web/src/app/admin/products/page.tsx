@@ -1,0 +1,57 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSupabaseConfig } from "@/lib/supabase/config";
+import { ProductManager, type AdminProduct, type ProductCategory } from "./ProductManager";
+import styles from "./admin.module.css";
+
+export const metadata: Metadata = { title: "Administrar productos · Entre Líneas" };
+export const instant = false;
+
+export default async function AdminProductsPage() {
+  if (!getSupabaseConfig()) return <main className={styles.shell}>
+    <header className={styles.header}><Link href="/">← Volver a la tienda</Link><span>ENTRE LÍNEAS · ADMINISTRACIÓN</span></header>
+    <section className={styles.setupPanel}><p className={styles.eyebrow}>CATÁLOGO</p><h1>Conecta Supabase para iniciar</h1><p>El panel de administración estará disponible cuando conectemos la base de datos del proyecto.</p><Link className={styles.setupLink} href="/auth">Ir a mi cuenta</Link></section>
+  </main>;
+
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) redirect("/auth");
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) redirect("/auth");
+  const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (profile?.role !== "admin") return <main className={styles.shell}>
+    <header className={styles.header}><Link href="/">← Volver a la tienda</Link><span>ENTRE LÍNEAS · ADMINISTRACIÓN</span></header>
+    <section className={styles.setupPanel}><p className={styles.eyebrow}>CATÁLOGO</p><h1>Acceso reservado</h1><p>Esta sección está disponible únicamente para administradores de Entre Líneas.</p><Link className={styles.setupLink} href="/">Volver a la tienda</Link></section>
+  </main>;
+
+  const [{ data: rows, error }, { data: categories }] = await Promise.all([
+    supabase.from("products").select("id,name,description,variant_label,price,currency,stock,image_path,status,category_id,categories(name)").order("created_at", { ascending: false }),
+    supabase.from("categories").select("id,name,parent:categories!categories_parent_id_fkey(name)").not("parent_id", "is", null).eq("is_active", true).order("sort_order"),
+  ]);
+
+  const products: AdminProduct[] = (rows ?? []).map((row) => {
+    const category = row.categories as unknown as { name: string } | null;
+    const imagePath = row.image_path as string | null;
+    return {
+      id: row.id,
+      name: row.name,
+      description: row.description,
+      variantLabel: row.variant_label ?? "",
+      price: Number(row.price),
+      currency: row.currency,
+      stock: row.stock,
+      imagePath,
+      imageUrl: imagePath ? supabase.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl : null,
+      status: row.status,
+      categoryId: row.category_id,
+      categoryName: category?.name ?? "Papelería",
+    };
+  });
+  const categoryOptions: ProductCategory[] = (categories ?? []).map((row) => {
+    const parent = row.parent as unknown as { name: string } | null;
+    return { id: row.id, name: parent ? `${parent.name} / ${row.name}` : row.name };
+  });
+
+  return <ProductManager products={products} categories={categoryOptions} loadError={Boolean(error)} />;
+}
