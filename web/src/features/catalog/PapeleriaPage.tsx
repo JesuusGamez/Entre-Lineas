@@ -69,6 +69,16 @@ export function PapeleriaPage({ onBack, initialSearchQuery = "" }: { onBack: () 
         <div className={styles.art}>{product.imageUrl ? <Image src={product.imageUrl} alt={product.name} fill sizes="(max-width: 660px) 50vw, 25vw" unoptimized /> : <span>ENTRE LÍNEAS</span>}</div>
         <div className={styles.productInfo}><small>{product.categoryName}</small><h2>{product.name}</h2>{product.variantLabel && <p className={styles.variant}>{product.variantLabel}</p>}{product.description && <p>{product.description}</p>}<strong>{money.format(product.price)}</strong><div className={styles.productActions}><button type="button" className={styles.addToCart} disabled={product.stock < 1} onClick={() => shop.addToCart(product)}>{product.stock > 0 ? "Agregar al carrito" : "Agotado"}</button><button type="button" className={styles.favoriteButton} aria-label={shop.isFavorite(product.id) ? `Quitar ${product.name} de favoritos` : `Agregar ${product.name} a favoritos`} aria-pressed={shop.isFavorite(product.id)} onClick={() => shop.toggleFavorite(product)}>{shop.isFavorite(product.id) ? "♥" : "♡"}</button></div></div>
       </article>)}</div> : null}
+      <section className={styles.contact} aria-labelledby="papeleria-contacto">
+        <p className={styles.eyebrow}>¿NECESITAS AYUDA?</p>
+        <h2 id="papeleria-contacto">Estamos para ayudarte</h2>
+        <div>
+          <a href="mailto:entrelineasaj@gmail.com">entrelineasaj@gmail.com</a>
+          <a href="https://instagram.com/entrelineasaj" target="_blank" rel="noreferrer">Instagram · @entrelineasaj</a>
+          <a href="https://wa.me/573022164230" target="_blank" rel="noreferrer">WhatsApp · 302 216 4230</a>
+          <a href="https://wa.me/573045901788" target="_blank" rel="noreferrer">WhatsApp · 304 590 1788</a>
+        </div>
+      </section>
     </main>
   );
 }

@@ -1,0 +1,51 @@
+"use server";
+
+import { updateTag } from "next/cache";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+export type DeliveryZone = { id: string; name: string; fee: number };
+export type CheckoutResult = { success: true; orderId: string; total: number; paymentMethod: "cash_on_delivery" | "breb_transfer" } | { success: false; message: string; signInRequired?: boolean };
+
+export async function loadDeliveryZones(): Promise<DeliveryZone[]> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return [];
+  const { data } = await supabase.from("delivery_zones").select("id,name,fee").eq("is_active", true).order("name");
+  return (data ?? []).map((zone) => ({ id: zone.id, name: zone.name, fee: Number(zone.fee) }));
+}
+
+export async function submitStoreOrder(input: {
+  lines: { productId: string; quantity: number }[];
+  zoneId: string;
+  customerName: string;
+  customerPhone: string;
+  address: string;
+  paymentMethod: "cash_on_delivery" | "breb_transfer";
+}): Promise<CheckoutResult> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return { success: false, message: "La tienda aún no está conectada a Supabase." };
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, signInRequired: true, message: "Inicia sesión para confirmar tu pedido." };
+  if (!input || !Array.isArray(input.lines) || input.lines.length < 1 || input.lines.length > 20) return { success: false, message: "El carrito no es válido." };
+  if (!input.zoneId || !["cash_on_delivery", "breb_transfer"].includes(input.paymentMethod)) return { success: false, message: "Selecciona una zona y una forma de pago." };
+  const lines = input.lines.map((line) => ({ product_id: line.productId, quantity: Math.floor(Number(line.quantity)) }));
+  if (lines.some((line) => !/^[0-9a-f-]{36}$/i.test(line.product_id) || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 50)) return { success: false, message: "Hay una cantidad o producto inválido en el carrito." };
+  const { data, error } = await supabase.rpc("place_store_order", {
+    p_lines: lines,
+    p_zone_id: input.zoneId,
+    p_customer_name: input.customerName,
+    p_customer_phone: input.customerPhone,
+    p_delivery_address: input.address,
+    p_payment_method: input.paymentMethod,
+  });
+  if (error || typeof data !== "string") {
+    const detail = error?.message ?? "";
+    const message = detail.includes("insufficient_stock") ? "No hay suficiente inventario para uno de los productos. Actualiza el carrito e inténtalo otra vez."
+      : detail.includes("product_unavailable") ? "Uno de los productos ya no está disponible. Actualiza el carrito."
+        : detail.includes("invalid_delivery_zone") ? "La zona de entrega cambió. Elige una zona activa."
+          : "No pudimos registrar el pedido. Revisa tus datos e inténtalo de nuevo.";
+    return { success: false, message };
+  }
+  updateTag("catalog");
+  const { data: order } = await supabase.from("orders").select("total,payment_method").eq("id", data).single();
+  return { success: true, orderId: data, total: Number(order?.total ?? 0), paymentMethod: input.paymentMethod };
+}

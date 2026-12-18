@@ -114,7 +114,16 @@ export default function Home() {
       </section>
       <section className={`${styles.section} ${styles.serviceSection}`} id="servicios"><div className={styles.sectionHead}><h2>Nuestros servicios</h2><a href="#servicios">Ver todos los servicios <span>→</span></a></div><div className={styles.services}>{services.map((service, index) => <article className={styles.service} key={service}><ServiceIcon kind={index}/><strong>{service}</strong></article>)}</div></section>
       <section className={styles.promise} aria-label="Beneficios">{["Envíos locales", "Pagos seguros", "Compra confiable", "Atención personalizada"].map((benefit, index) => <span key={benefit}><BenefitIcon kind={index}/>{benefit}</span>)}</section>
-      <footer className={styles.footer} id="nosotros"><span>ENTRE LÍNEAS · CONCEPT STORE</span><span>Un espacio para encontrar cosas bonitas.</span><span>© 2026 Entre Líneas</span></footer>
+      <footer className={styles.footer} id="nosotros">
+        <div><strong>ENTRE LÍNEAS · CONCEPT STORE</strong><p>Un espacio para encontrar cosas bonitas.</p></div>
+        <div className={styles.contactLinks} id="contacto" aria-label="Formas de contacto">
+          <a href="mailto:entrelineasaj@gmail.com">Correo: entrelineasaj@gmail.com</a>
+          <a href="https://instagram.com/entrelineasaj" target="_blank" rel="noreferrer">Instagram: @entrelineasaj</a>
+          <a href="https://wa.me/573022164230" target="_blank" rel="noreferrer">WhatsApp: 302 216 4230</a>
+          <a href="https://wa.me/573045901788" target="_blank" rel="noreferrer">WhatsApp: 304 590 1788</a>
+        </div>
+        <span>© 2026 Entre Líneas</span>
+      </footer>
       <div id="proximamente"/><div id="ofertas"/><div id="novedades"/>
       </>}
     </main>
