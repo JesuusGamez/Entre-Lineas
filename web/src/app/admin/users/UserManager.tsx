@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { changeUserRoleAction, type AdminActionState } from "../products/actions";
+import { changeUserBlockAction, changeUserRoleAction, type AdminActionState } from "../products/actions";
 import { useActionState } from "react";
 import styles from "../products/admin.module.css";
 
-export type AdminUser = { id: string; email: string; full_name: string; role: string; created_at: string };
+export type AdminUser = { id: string; email: string; full_name: string; role: string; created_at: string; is_blocked: boolean };
 const initial: AdminActionState = { message: "", success: false };
 
 function RoleEditor({ user }: { user: AdminUser }) {
@@ -20,6 +20,16 @@ function RoleEditor({ user }: { user: AdminUser }) {
   </form>;
 }
 
+function BlockEditor({ user }: { user: AdminUser }) {
+  const [state, action, pending] = useActionState(changeUserBlockAction, initial);
+  return <form action={action} className={styles.blockForm}>
+    <input type="hidden" name="user_id" value={user.id}/>
+    <input type="hidden" name="is_blocked" value={user.is_blocked ? "false" : "true"}/>
+    <button type="submit" disabled={pending || user.role === "admin"}>{pending ? "Guardando…" : user.is_blocked ? "Restablecer acceso" : user.role === "admin" ? "Quita el rol admin antes de suspender" : "Suspender cuenta"}</button>
+    {state.message && <small className={state.success ? styles.success : styles.error} role="status">{state.message}</small>}
+  </form>;
+}
+
 export function UserManager({ users }: { users: AdminUser[] }) {
   const [query, setQuery] = useState("");
   const [role, setRole] = useState("all");
@@ -29,6 +39,6 @@ export function UserManager({ users }: { users: AdminUser[] }) {
   }), [users, query, role]);
   return <>
     <div className={styles.userFilters}><label>Buscar por nombre o correo<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar usuario…"/></label><label>Permiso<select value={role} onChange={(event) => setRole(event.target.value)}><option value="all">Todos</option><option value="customer">Clientes</option><option value="admin">Administradores</option></select></label><span>{filtered.length} de {users.length}</span></div>
-    {filtered.length === 0 ? <div className={styles.empty}><p>No hay cuentas que coincidan con esos filtros.</p></div> : <div className={styles.userList}>{filtered.map((user) => <article className={styles.userRow} key={user.id}><div><strong>{user.full_name || "Sin nombre indicado"}</strong><small>{user.email}</small><small>Registrado el {new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(new Date(user.created_at))}</small></div><RoleEditor user={user}/></article>)}</div>}
+    {filtered.length === 0 ? <div className={styles.empty}><p>No hay cuentas que coincidan con esos filtros.</p></div> : <div className={styles.userList}>{filtered.map((user) => <article className={styles.userRow} key={user.id}><div><strong>{user.full_name || "Sin nombre indicado"} {user.is_blocked && <em className={styles.blockedBadge}>Suspendida</em>}</strong><small>{user.email}</small><small>Registrado el {new Intl.DateTimeFormat("es-CO", { dateStyle: "medium" }).format(new Date(user.created_at))}</small></div><div className={styles.userControls}><RoleEditor user={user}/><BlockEditor user={user}/></div></article>)}</div>}
   </>;
 }

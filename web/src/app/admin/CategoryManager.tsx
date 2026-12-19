@@ -12,7 +12,6 @@ function CategorySettings({ category }: { category: Parent }) {
   return <form action={action} className={styles.categorySettings}>
     <input type="hidden" name="category_id" value={category.id}/>
     <label>Nombre<input name="name" defaultValue={category.name} required minLength={2} maxLength={80}/></label>
-    <label>Descuento (%)<input name="discount_percent" type="number" min="0" max="100" step="0.01" defaultValue={category.discountPercent}/></label>
     <label>Descripción<input name="description" defaultValue={category.description} maxLength={300}/></label>
     <label className={styles.inlineCategoryCheck}><input type="checkbox" name="is_active" defaultChecked={category.isActive}/>{category.isActive ? "Visible / activa" : "Próximamente"}</label>
     <button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar"}</button>
@@ -33,7 +32,7 @@ export function CategoryManager({ parents }: { parents: Parent[] }) {
     <div className={styles.formFooter}><button className={styles.primary} disabled={pending}>{pending ? "Guardando…" : "Crear categoría"}</button>{state.message && <p className={state.success ? styles.success : styles.error} role="status">{state.message}</p>}</div>
     </form>
     <h3 className={styles.categorySubheading}>Categorías, disponibilidad y descuentos</h3>
-    <p className={styles.categoryHint}>Una categoría desactivada aparece como “Próximamente”. Los descuentos de producto tienen prioridad; si el producto tiene 0%, hereda primero el descuento de su subcategoría y luego el de la categoría principal.</p>
+    <p className={styles.categoryHint}>Usa el selector de descuentos del panel para asignar una promoción a productos o categorías. Desactiva una categoría para mostrarla como “Próximamente”; al activarla vuelve a estar disponible para los clientes.</p>
     <div className={styles.categorySettingsList}>{parents.map((category) => <CategorySettings key={category.id} category={category}/>)}</div>
   </div>;
 }

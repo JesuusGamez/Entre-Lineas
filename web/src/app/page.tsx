@@ -6,6 +6,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { PapeleriaPage } from "@/features/catalog/PapeleriaPage";
 import { loadActiveHomeCategories } from "@/features/catalog/actions";
 import { useShopState } from "@/features/shop/ShopStateProvider";
+import { NotificationBell } from "@/features/shop/NotificationBell";
 import styles from "./page.module.css";
 
 const slides = [
@@ -95,7 +96,7 @@ export default function Home() {
           <span><strong>ENTRE LÍNEAS</strong><small>CONCEPT STORE</small></span>
         </a>
         <form className={styles.search} role="search" onSubmit={submitSearch}><button type="submit" aria-label="Buscar">⌕</button><input aria-label="Buscar" placeholder="Buscar productos, servicios o categorías…" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} /></form>
-        <div className={styles.actions} aria-label="Accesos"><Link className={styles.iconLink} aria-label="Notificaciones" href="/notificaciones"><svg viewBox="0 0 24 24"><path d="M18 9a6 6 0 0 0-12 0c0 8-3 8-3 10h18c0-2-3-2-3-10ZM10 22h4"/></svg></Link><Link className={styles.iconLink} aria-label="Favoritos" href="/favoritos"><svg viewBox="0 0 24 24"><path d="M12 21 4 13C-1 7 7 1 12 7c5-6 13 0 8 6l-8 8Z"/></svg>{favorites.length > 0 && <i>{favorites.length}</i>}</Link><Link className={styles.iconLink} aria-label="Carrito" href="/carrito"><svg viewBox="0 0 24 24"><path d="M2 3h3l3 14h12l3-10H6M10 21h.1M19 21h.1"/></svg><i>{cartCount}</i></Link><Link className={styles.actionLink} aria-label="Mi cuenta" href="/auth"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M3 22v-3a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v3Z"/></svg></Link></div>
+        <div className={styles.actions} aria-label="Accesos"><NotificationBell className={styles.iconLink}/><Link className={styles.iconLink} aria-label="Favoritos" href="/favoritos"><svg viewBox="0 0 24 24"><path d="M12 21 4 13C-1 7 7 1 12 7c5-6 13 0 8 6l-8 8Z"/></svg>{favorites.length > 0 && <i>{favorites.length}</i>}</Link><Link className={styles.iconLink} aria-label="Carrito" href="/carrito"><svg viewBox="0 0 24 24"><path d="M2 3h3l3 14h12l3-10H6M10 21h.1M19 21h.1"/></svg><i>{cartCount}</i></Link><Link className={styles.actionLink} aria-label="Mi cuenta" href="/auth"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M3 22v-3a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v3Z"/></svg></Link></div>
       </header>
       <nav className={styles.nav} aria-label="Navegación principal">
         {[['Inicio','home','#inicio'],['Categorías','grid','#categorias'],['Servicios','tag','#servicios'],['Ofertas','star','#ofertas'],['Novedades','gift','#novedades'],['Sobre nosotros','info','#nosotros']].map(([label, icon, href], index) => <a key={label} className={index === 0 ? styles.selected : ""} href={href} onClick={(event) => { if (showPaper) { event.preventDefault(); setShowPaper(false); window.setTimeout(() => { window.location.hash = href; }, 0); } else if (index === 0) setShowPaper(false); }}><LineIcon kind={icon}/><span>{label}{index === 1 ? "⌄" : ""}</span></a>)}

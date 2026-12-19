@@ -144,10 +144,8 @@ export async function updateCategoryAction(_state: AdminActionState, formData: F
   const id = String(formData.get("category_id") ?? "");
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
-  const discountPercent = Number(formData.get("discount_percent") ?? 0);
   if (!id || name.length < 2 || name.length > 80 || description.length > 300) return failure("Revisa el nombre y la descripción de la categoría.");
-  if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) return failure("El descuento debe estar entre 0 y 100%.");
-  const { error } = await supabase.from("categories").update({ name, slug: slugify(name), description, discount_percent: discountPercent, is_active: formData.get("is_active") === "on", updated_at: new Date().toISOString() }).eq("id", id);
+  const { error } = await supabase.from("categories").update({ name, slug: slugify(name), description, is_active: formData.get("is_active") === "on", updated_at: new Date().toISOString() }).eq("id", id);
   if (error?.code === "23505") return failure("Ya existe una categoría con ese nombre.");
   if (error) return failure("No se pudieron guardar los cambios de la categoría.");
   updateTag("catalog"); updateTag("home-categories"); revalidatePath("/"); revalidatePath("/admin");
@@ -161,8 +159,55 @@ export async function changeUserRoleAction(_state: AdminActionState, formData: F
   const role = String(formData.get("role") ?? "");
   if (!userId || !["admin", "customer"].includes(role)) return failure("Elige un nivel de acceso válido.");
   const { error } = await supabase.rpc("admin_set_user_role", { p_user_id: userId, p_role: role });
-  if (error) return failure(error.code === "42501" ? "No tienes permiso para cambiar roles." : error.message.includes("last_admin") ? "Debe quedar al menos una persona administradora." : "No se pudo actualizar el acceso.");
+  if (error) return failure(error.message.includes("last_admin") ? "Debe quedar al menos una persona administradora." : error.message.includes("cannot_demote_self") ? "No puedes quitarte tus propios permisos de administrador." : "No se pudo actualizar el acceso. Actualiza la página y vuelve a intentarlo.");
+  revalidatePath("/admin/users");
+  revalidatePath("/admin");
   return { message: "Nivel de acceso actualizado.", success: true };
+}
+
+export async function changeUserBlockAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const supabase = await authorizedAdmin();
+  if (!supabase) return failure("Inicia sesión con una cuenta administradora.");
+  const userId = String(formData.get("user_id") ?? "");
+  const blocked = formData.get("is_blocked") === "true";
+  if (!userId) return failure("No encontramos esa cuenta.");
+  const { error } = await supabase.rpc("admin_set_user_blocked", { p_user_id: userId, p_is_blocked: blocked });
+  if (error) return failure(error.message.includes("demote_admin_first") ? "Primero cambia el permiso de administrador a cliente." : error.message.includes("cannot_block_self") ? "No puedes suspender tu propia cuenta." : "No se pudo cambiar el acceso de esta cuenta.");
+  revalidatePath("/admin/users");
+  revalidatePath("/admin");
+  return { message: blocked ? "Cuenta suspendida." : "Acceso restablecido.", success: true };
+}
+
+export async function applyDiscountAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const supabase = await authorizedAdmin();
+  if (!supabase) return failure("Inicia sesión con una cuenta administradora.");
+  const type = String(formData.get("target_type") ?? "");
+  const id = String(formData.get("target_id") ?? "");
+  const percent = Number(formData.get("percent"));
+  if (!id || !["product", "category"].includes(type) || !Number.isInteger(percent) || percent < 0 || percent > 100) return failure("Selecciona un producto o categoría y un porcentaje entre 0 y 100.");
+  if (type === "product") {
+    const { error } = await supabase.from("products").update({ discount_percent: percent }).eq("id", id);
+    if (error) return failure("No se pudo guardar el descuento del producto.");
+  } else {
+    const { data: category } = await supabase.from("categories").select("id,parent_id").eq("id", id).maybeSingle();
+    if (!category) return failure("La categoría seleccionada ya no existe.");
+    const descendants = category.parent_id ? [category.id] : (await supabase.from("categories").select("id").eq("parent_id", category.id)).data?.map((row) => row.id) ?? [];
+    const { error: catError } = await supabase.from("categories").update({ discount_percent: percent, updated_at: new Date().toISOString() }).eq("id", id);
+    if (catError) return failure("No se pudo guardar el descuento de la categoría.");
+    if (descendants.length) {
+      if (!category.parent_id) {
+        const { error: subcategoryError } = await supabase.from("categories").update({ discount_percent: 0, updated_at: new Date().toISOString() }).in("id", descendants);
+        if (subcategoryError) return failure("No se pudo actualizar el descuento en las subcategorías.");
+      }
+      const { error: productError } = await supabase.from("products").update({ discount_percent: 0 }).in("category_id", descendants);
+      if (productError) return failure("El descuento quedó guardado en la categoría, pero no se pudo actualizar el precio de todos sus productos.");
+    }
+  }
+  updateTag("catalog");
+  revalidatePath("/admin");
+  revalidatePath("/admin/products");
+  revalidatePath("/");
+  return { message: percent === 0 ? "Descuento quitado; el precio anterior vuelve a ser el vigente." : `Descuento del ${percent}% aplicado. La tienda mostrará el precio anterior y el nuevo.`, success: true };
 }
 
 export async function updateProductAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
@@ -174,11 +219,11 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   const variantLabel = String(formData.get("variant_label") ?? "").trim();
   const categoryId = String(formData.get("category_id") ?? "");
   const price = Number(formData.get("price"));
-  const discountPercent = Number(formData.get("discount_percent") ?? 0);
+  const discountPercent = formData.has("discount_percent") ? Number(formData.get("discount_percent")) : null;
   const stock = Number(formData.get("stock"));
   const status = String(formData.get("status") ?? "");
   if (!productId || name.length < 2 || name.length > 120 || description.length > 1000 || variantLabel.length > 100 || !categoryId || !Number.isFinite(price) || price < 0) return failure("Revisa el nombre, categoría, descripción y precio del producto.");
-  if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) return failure("El descuento debe estar entre 0 y 100%.");
+  if (discountPercent !== null && (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100)) return failure("El descuento debe estar entre 0 y 100%.");
   if (!Number.isInteger(stock) || stock < 0) return failure("El inventario debe ser un número entero igual o mayor que cero.");
   if (!["active", "draft", "archived"].includes(status)) return failure("Elige un estado válido.");
   const { data: category } = await supabase.from("categories").select("id,parent_id").eq("id", categoryId).eq("is_active", true).maybeSingle();
@@ -197,7 +242,8 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
     if (uploadError) return failure("No se pudo subir la foto del producto.");
   }
   const { data: oldProduct } = await supabase.from("products").select("image_path").eq("id", productId).maybeSingle();
-  const updates: Record<string, string | number> = { category_id: categoryId, name, slug: slugify([name, variantLabel].filter(Boolean).join(" ")), description, variant_label: variantLabel, price, discount_percent: discountPercent, stock, status };
+  const updates: Record<string, string | number> = { category_id: categoryId, name, slug: slugify([name, variantLabel].filter(Boolean).join(" ")), description, variant_label: variantLabel, price, stock, status };
+  if (discountPercent !== null) updates.discount_percent = discountPercent;
   if (newImagePath) updates.image_path = newImagePath;
   const { error } = await supabase.from("products").update(updates).eq("id", productId);
   if (error) {

@@ -29,7 +29,6 @@ function ProductEditor({ product, categories }: { product: AdminProduct; categor
       <label>Subcategoría<select key={parentId} name="category_id" defaultValue={categories.find((category) => category.id === parentId)?.subcategories.some((sub) => sub.id === product.categoryId) ? product.categoryId : ""} required><option value="" disabled>Elige subcategoría</option>{categories.find((category) => category.id === parentId)?.subcategories.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}</select></label>
       <label>Presentación<input name="variant_label" defaultValue={product.variantLabel} maxLength={100}/></label>
       <label>Precio original (COP)<input type="number" name="price" min="0" step="1" defaultValue={product.price} required/></label>
-      <label>Descuento propio (%)<input type="number" name="discount_percent" min="0" max="100" step="0.01" defaultValue={product.discountPercent} required/><small>0% hereda el descuento de su subcategoría o categoría.</small></label>
       <label>Inventario<input type="number" name="stock" min="0" step="1" defaultValue={product.stock} required/></label>
       <label>Visibilidad<select name="status" defaultValue={product.status}><option value="active">Publicado</option><option value="draft">Borrador</option><option value="archived">Archivado</option></select></label>
       <label className={styles.fullField}>Descripción<textarea name="description" defaultValue={product.description} maxLength={1000} rows={3}/></label>
@@ -60,7 +59,6 @@ export function ProductManager({ products, categories, loadError }: { products: 
         <label>Categoría<select name="parent_category_id" required value={selectedCategoryId} onChange={(event) => setSelectedCategoryId(event.target.value)}><option value="" disabled>Selecciona una categoría</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
         <label>Subcategoría<select key={selectedCategoryId} name="category_id" required defaultValue=""><option value="" disabled>Selecciona una subcategoría</option>{(categories.find((category) => category.id === selectedCategoryId)?.subcategories ?? []).map((subcategory) => <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>)}</select></label>
         <label>Precio (COP)<input type="number" name="price" required min="0" step="100" placeholder="35000"/></label>
-        <label>Descuento propio (%)<input type="number" name="discount_percent" required min="0" max="100" step="0.01" defaultValue="0"/><small>0% hereda el descuento de la categoría.</small></label>
         <label>Unidades disponibles<input type="number" name="stock" required min="0" step="1" defaultValue="0"/></label>
         <label>Presentación o variante<input name="variant_label" maxLength={100} placeholder="Ej. Cuadriculado · 100 hojas"/><small>Opcional. Cada presentación usa su propio precio y stock.</small></label>
         <label className={styles.wide}>Descripción<textarea name="description" maxLength={1000} rows={3} placeholder="Describe brevemente el producto"/></label>

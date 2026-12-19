@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { CategoryManager } from "./CategoryManager";
+import { DiscountManager } from "./DiscountManager";
 import { createDeliveryZoneAction, updateDeliveryZoneAction } from "@/features/shop/admin-actions";
 import { AdminOrderLiveRefresh } from "@/features/shop/AdminOrderLiveRefresh";
 import { OrderReviewForm, OrderStatusForm } from "./OrderActions";
@@ -32,7 +33,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
 
   let orderQuery = supabase.from("orders").select("id,customer_name,customer_phone,delivery_address,delivery_zone_name,payment_method,payment_status,status,total,created_at").order("created_at", { ascending: false }).limit(300);
   if (selectedRange !== "all") orderQuery = orderQuery.gte("created_at", since.toISOString());
-  const [{ count: productCount }, { count: categoryCount }, usersResult, { data: categoryRows }, { data: zoneRows }, { data: orderRows }, { data: adminNotices }] = await Promise.all([
+  const [{ count: productCount }, { count: categoryCount }, usersResult, { data: categoryRows }, { data: zoneRows }, { data: orderRows }, { data: adminNotices }, { data: discountProducts }] = await Promise.all([
     supabase.from("products").select("id", { count: "exact", head: true }),
     supabase.from("categories").select("id", { count: "exact", head: true }),
     supabase.rpc("admin_list_users"),
@@ -40,12 +41,17 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     supabase.from("delivery_zones").select("id,name,fee,is_active").order("name"),
     orderQuery,
     supabase.from("order_notifications").select("id,title,message,created_at").eq("user_id", user.id).is("read_at", null).order("created_at", { ascending: false }).limit(5),
+    supabase.from("products").select("id,name,variant_label,price,discount_percent").order("name"),
   ]);
   const { data: orderItems } = await supabase.from("order_items").select("order_id,product_name,variant_label,quantity").in("order_id", (orderRows ?? []).map((item) => item.id));
   const totalUsers = Array.isArray(usersResult.data) ? usersResult.data.length : 0;
   const categories = categoryRows ?? [];
   const depthFor = (id: string, parentId: string | null) => parentId ? (categories.find((item) => item.id === parentId)?.parent_id ? 2 : 1) : 0;
   const parents = categories.map((item) => ({ id: item.id, name: item.name, parentId: item.parent_id, depth: depthFor(item.id, item.parent_id), isActive: item.is_active, discountPercent: Number(item.discount_percent ?? 0), description: item.description ?? "" }));
+  const discountTargets = [
+    ...categories.map((item) => ({ id: item.id, name: `${item.parent_id ? "↳ " : ""}${item.name}`, type: "category" as const, discount: Number(item.discount_percent ?? 0) })),
+    ...(discountProducts ?? []).map((item) => ({ id: item.id, name: `${item.name}${item.variant_label ? ` · ${item.variant_label}` : ""}`, type: "product" as const, price: Number(item.price), discount: Number(item.discount_percent ?? 0) })),
+  ];
 
   return <main className={styles.shell}>
     <AdminOrderLiveRefresh userId={user.id}/>
@@ -58,6 +64,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     </section>
     {(adminNotices ?? []).length > 0 && <section className={styles.panel}><div className={styles.panelHeading}><h2>Avisos nuevos</h2><Link className={styles.textLink} href="/notificaciones">Ver notificaciones →</Link></div>{adminNotices?.map((notice) => <p className={styles.helper} key={notice.id}><strong>{notice.title}:</strong> {notice.message}</p>)}</section>}
     <section id="categorias" className={styles.panel}><div className={styles.panelHeading}><h2>Categorías y subcategorías</h2><p>Ordena productos por familia y formato.</p></div><p className={styles.helper}>Crea categorías principales como Joyería o Papelería y dentro crea subcategorías. Para diferenciar “50 hojas” y “100 hojas”, regístralos como productos separados con su variante, precio e inventario.</p><CategoryManager parents={parents}/></section>
+    <section className={styles.panel}><div className={styles.panelHeading}><h2>Descuentos rápidos</h2><p>Selecciona un producto o categoría y define el porcentaje.</p></div><DiscountManager targets={discountTargets}/></section>
     <section className={styles.panel}><div className={styles.panelHeading}><h2>Usuarios y permisos</h2><Link className={styles.textLink} href="/admin/users">Ver usuarios →</Link></div><p className={styles.helper}>Busca cuentas y asigna permisos de administrador cuando corresponda.</p></section>
     <section className={styles.panel}>
       <div className={styles.panelHeading}><h2>Tarifas de domicilio</h2></div>
@@ -71,7 +78,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
       <nav className={styles.orderFilters} aria-label="Filtrar historial"><Link aria-current={selectedRange === "day" ? "page" : undefined} href="/admin?range=day#pedidos">Hoy</Link><Link aria-current={selectedRange === "week" ? "page" : undefined} href="/admin?range=week#pedidos">Últimos 7 días</Link><Link aria-current={selectedRange === "month" ? "page" : undefined} href="/admin?range=month#pedidos">Último mes</Link><Link aria-current={selectedRange === "all" ? "page" : undefined} href="/admin#pedidos">Todo</Link></nav>
       <div id="pedidos" />
       {(orderRows ?? []).length === 0 ? <p className={styles.helper}>Todavía no hay pedidos.</p> : <div className={styles.orderList}>{(orderRows ?? []).map((order) => <article className={styles.orderCard} key={order.id}>
-        <div><strong>Pedido {order.id.slice(0, 8)}</strong><p>{order.customer_name} · {order.customer_phone}</p><p>{order.delivery_address}, {order.delivery_zone_name}</p><p>{(orderItems ?? []).filter((item) => item.order_id === order.id).map((item) => `${item.product_name}${item.variant_label ? ` (${item.variant_label})` : ""} × ${item.quantity}`).join(" · ")}</p><small>{order.payment_method === "breb_transfer" ? "Bre-B" : "Contraentrega"} · {order.payment_status === "pending_verification" ? "Pago por verificar" : order.payment_status === "paid" ? "Pagado" : order.payment_status === "rejected" ? "Rechazado" : "Pendiente de pago"} · ${Number(order.total).toLocaleString("es-CO")} COP · {new Date(order.created_at).toLocaleString("es-CO")}</small></div>
+        <div><strong>Pedido {order.id.slice(0, 8)}</strong><p>{order.customer_name} · {order.customer_phone}</p><p>{order.delivery_address}, {order.delivery_zone_name}</p><p>{(orderItems ?? []).filter((item) => item.order_id === order.id).map((item) => `${item.product_name}${item.variant_label ? ` (${item.variant_label})` : ""} × ${item.quantity}`).join(" · ")}</p><strong className={styles.orderAmount}>{Number(order.total).toLocaleString("es-CO")} COP</strong><small>{order.payment_method === "breb_transfer" ? "Bre-B" : "Contraentrega"} · {order.payment_status === "pending_verification" ? "Pago por verificar" : order.payment_status === "paid" ? "Pagado" : order.payment_status === "rejected" ? "Rechazado" : "Pendiente de pago"} · {new Date(order.created_at).toLocaleString("es-CO")}</small></div>
         {order.status === "cancelled" ? <p className={styles.helper}>Compra cancelada</p> : order.status === "pending" ? <OrderReviewForm id={order.id} paymentMethod={order.payment_method} paymentStatus={order.payment_status}/> : <OrderStatusForm id={order.id} status={order.status}/>}
       </article>)}</div>}
     </section>
