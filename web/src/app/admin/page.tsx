@@ -22,8 +22,11 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   if (profile?.role !== "admin") redirect("/");
   const params = await searchParams;
   const selectedRange = ["day", "week", "month"].includes(params.range ?? "") ? params.range! : "all";
-  const since = new Date();
-  if (selectedRange === "day") since.setHours(0, 0, 0, 0);
+  const now = new Date();
+  const bogotaDate = new Intl.DateTimeFormat("en-US", { timeZone: "America/Bogota", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(now);
+  const part = (type: string) => Number(bogotaDate.find((value) => value.type === type)?.value);
+  const since = new Date(now);
+  if (selectedRange === "day") since.setTime(Date.UTC(part("year"), part("month") - 1, part("day"), 5));
   if (selectedRange === "week") since.setDate(since.getDate() - 7);
   if (selectedRange === "month") since.setMonth(since.getMonth() - 1);
 
