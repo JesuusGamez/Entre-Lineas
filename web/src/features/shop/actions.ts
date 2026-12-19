@@ -49,3 +49,19 @@ export async function submitStoreOrder(input: {
   const { data: order } = await supabase.from("orders").select("total,payment_method").eq("id", data).single();
   return { success: true, orderId: data, total: Number(order?.total ?? 0), paymentMethod: input.paymentMethod };
 }
+
+export async function reportTransferAction(orderId: string): Promise<string> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return "No pudimos conectar con la tienda.";
+  const { error } = await supabase.rpc("customer_report_transfer", { p_order_id: orderId });
+  return error ? "No se pudo enviar el aviso. Revisa que el pedido siga pendiente." : "Avisamos al equipo. Tu transferencia está pendiente de verificación.";
+}
+
+export async function cancelOrderAction(orderId: string): Promise<string> {
+  const supabase = await createSupabaseServerClient();
+  if (!supabase) return "No pudimos conectar con la tienda.";
+  const { data: currentOrder } = await supabase.from("orders").select("payment_status").eq("id", orderId).maybeSingle();
+  if (currentOrder?.payment_status === "pending_verification") return "Tu transferencia está en revisión y el equipo ya recibió el aviso. Escríbenos para pedir la cancelación; no cancelamos automáticamente un pago reportado.";
+  const { error } = await supabase.rpc("customer_cancel_order", { p_order_id: orderId });
+  return error ? "No se pudo cancelar. Puede que el pedido ya haya sido confirmado." : "El pedido se canceló. No se descontó inventario.";
+}

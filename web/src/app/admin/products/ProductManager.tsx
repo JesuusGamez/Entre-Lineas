@@ -3,29 +3,41 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { createProductAction, updateProductAction, type AdminActionState } from "./actions";
+import { createProductAction, deleteProductAction, updateProductAction, type AdminActionState } from "./actions";
 import styles from "./admin.module.css";
 
-export type ProductCategory = { id: string; name: string; subcategories: { id: string; name: string }[] };
+export type ProductCategory = { id: string; name: string; isActive?: boolean; subcategories: { id: string; name: string }[] };
 export type CategoryParent = { id: string; name: string; depth: number };
 export type AdminProduct = {
-  id: string; name: string; description: string; price: number; currency: string;
+  id: string; name: string; description: string; price: number; discountPercent: number; currency: string;
   variantLabel: string;
   stock: number; imagePath: string | null; imageUrl: string | null; status: string;
   categoryId: string; categoryName: string;
 };
 const initialState: AdminActionState = { message: "", success: false };
 
-function ProductEditor({ product }: { product: AdminProduct }) {
+function ProductEditor({ product, categories }: { product: AdminProduct; categories: ProductCategory[] }) {
   const [state, formAction, pending] = useActionState(updateProductAction, initialState);
-  return <form action={formAction} className={styles.priceForm}>
-    <input type="hidden" name="product_id" value={product.id}/>
-    <label className={styles.srOnly} htmlFor={`price-${product.id}`}>Precio de {product.name}</label><input id={`price-${product.id}`} type="number" name="price" min="0" step="100" defaultValue={product.price} required aria-label={`Precio de ${product.name} en pesos colombianos`}/>
-    <label className={styles.srOnly} htmlFor={`stock-${product.id}`}>Inventario de {product.name}</label><input id={`stock-${product.id}`} type="number" name="stock" min="0" step="1" defaultValue={product.stock} required aria-label={`Unidades de ${product.name}`}/>
-    <select name="status" defaultValue={product.status} aria-label={`Estado de ${product.name}`}><option value="active">Publicado</option><option value="draft">Borrador</option><option value="archived">Archivado</option></select>
-    <button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar"}</button>
-    {state.message && <small className={state.success ? styles.success : styles.error}>{state.message}</small>}
-  </form>;
+  const [deleteState, deleteFormAction, deletePending] = useActionState(deleteProductAction, initialState);
+  const initialCategory = categories.find((category) => category.subcategories.some((sub) => sub.id === product.categoryId))?.id ?? categories[0]?.id ?? "";
+  const [parentId, setParentId] = useState(initialCategory);
+  return <div className={styles.productEditor}>
+    <details><summary>Editar producto</summary><form action={formAction} className={styles.editProductForm}>
+      <input type="hidden" name="product_id" value={product.id}/>
+      <label>Nombre<input name="name" defaultValue={product.name} required minLength={2} maxLength={120}/></label>
+      <label>Categoría<select name="parent_category_id" value={parentId} onChange={(event) => setParentId(event.target.value)}>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+      <label>Subcategoría<select key={parentId} name="category_id" defaultValue={categories.find((category) => category.id === parentId)?.subcategories.some((sub) => sub.id === product.categoryId) ? product.categoryId : ""} required><option value="" disabled>Elige subcategoría</option>{categories.find((category) => category.id === parentId)?.subcategories.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}</select></label>
+      <label>Presentación<input name="variant_label" defaultValue={product.variantLabel} maxLength={100}/></label>
+      <label>Precio original (COP)<input type="number" name="price" min="0" step="1" defaultValue={product.price} required/></label>
+      <label>Descuento propio (%)<input type="number" name="discount_percent" min="0" max="100" step="0.01" defaultValue={product.discountPercent} required/><small>0% hereda el descuento de su subcategoría o categoría.</small></label>
+      <label>Inventario<input type="number" name="stock" min="0" step="1" defaultValue={product.stock} required/></label>
+      <label>Visibilidad<select name="status" defaultValue={product.status}><option value="active">Publicado</option><option value="draft">Borrador</option><option value="archived">Archivado</option></select></label>
+      <label className={styles.fullField}>Descripción<textarea name="description" defaultValue={product.description} maxLength={1000} rows={3}/></label>
+      <label className={styles.fullField}>Cambiar foto<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"/><small>Opcional · JPG, PNG o WebP · máximo 4 MB</small></label>
+      <div className={styles.editButtons}><button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar cambios"}</button>{state.message && <small className={state.success ? styles.success : styles.error} role="status">{state.message}</small>}</div>
+    </form></details>
+    <form action={deleteFormAction} className={styles.deleteProductForm} onSubmit={(event) => { if (!window.confirm(`¿Eliminar por completo “${product.name}”? Los datos históricos de pedidos se conservarán.`)) event.preventDefault(); }}><input type="hidden" name="product_id" value={product.id}/><button type="submit" disabled={deletePending}>{deletePending ? "Eliminando…" : "Eliminar definitivamente"}</button>{deleteState.message && <small className={deleteState.success ? styles.success : styles.error} role="status">{deleteState.message}</small>}</form>
+  </div>;
 }
 
 export function ProductManager({ products, categories, loadError }: { products: AdminProduct[]; categories: ProductCategory[]; loadError: boolean }) {
@@ -38,7 +50,7 @@ export function ProductManager({ products, categories, loadError }: { products: 
   }, [state]);
 
   return <main className={styles.shell}>
-    <header className={styles.header}><Link href="/admin">← Panel de administración</Link><span>ENTRE LÍNEAS · ADMINISTRACIÓN</span></header>
+    <header className={styles.header}><Link href="/">← Volver a la tienda</Link><span>ENTRE LÍNEAS · ADMINISTRACIÓN</span><Link href="/admin">Panel de administración</Link></header>
     <div className={styles.heading}><div><p className={styles.eyebrow}>CATÁLOGO</p><h1>Administrar papelería</h1><p>Agrega productos, ajusta precios y controla qué aparece en la tienda.</p></div><span className={styles.adminBadge}>Administrador</span></div>
 
     <section className={styles.panel} id="crear-producto">
@@ -48,6 +60,7 @@ export function ProductManager({ products, categories, loadError }: { products: 
         <label>Categoría<select name="parent_category_id" required value={selectedCategoryId} onChange={(event) => setSelectedCategoryId(event.target.value)}><option value="" disabled>Selecciona una categoría</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
         <label>Subcategoría<select key={selectedCategoryId} name="category_id" required defaultValue=""><option value="" disabled>Selecciona una subcategoría</option>{(categories.find((category) => category.id === selectedCategoryId)?.subcategories ?? []).map((subcategory) => <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>)}</select></label>
         <label>Precio (COP)<input type="number" name="price" required min="0" step="100" placeholder="35000"/></label>
+        <label>Descuento propio (%)<input type="number" name="discount_percent" required min="0" max="100" step="0.01" defaultValue="0"/><small>0% hereda el descuento de la categoría.</small></label>
         <label>Unidades disponibles<input type="number" name="stock" required min="0" step="1" defaultValue="0"/></label>
         <label>Presentación o variante<input name="variant_label" maxLength={100} placeholder="Ej. Cuadriculado · 100 hojas"/><small>Opcional. Cada presentación usa su propio precio y stock.</small></label>
         <label className={styles.wide}>Descripción<textarea name="description" maxLength={1000} rows={3} placeholder="Describe brevemente el producto"/></label>
@@ -62,7 +75,7 @@ export function ProductManager({ products, categories, loadError }: { products: 
       {loadError ? <p className={styles.error}>No se pudo cargar el catálogo desde Supabase.</p> : products.length === 0 ? <div className={styles.empty}><span>✳</span><p>Aún no hay productos. Agrega el primero desde el formulario.</p></div> : <div className={styles.productList}>{products.map((product) => <article className={styles.productRow} key={product.id}>
         <div className={styles.thumb}>{product.imageUrl ? <Image src={product.imageUrl} alt="" fill sizes="52px" unoptimized /> : <span>EL</span>}</div>
         <div className={styles.productName}><strong>{product.name}{product.variantLabel ? ` · ${product.variantLabel}` : ""}</strong><small>{product.categoryName} · {product.stock} disponibles</small><span className={product.status === "active" ? styles.published : styles.draft}>{product.status === "active" ? "Publicado" : "Borrador"}</span></div>
-        <ProductEditor product={product}/>
+        <ProductEditor product={product} categories={categories}/>
       </article>)}</div>}
     </section>
   </main>;

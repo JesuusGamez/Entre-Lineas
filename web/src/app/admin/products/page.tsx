@@ -26,8 +26,8 @@ export default async function AdminProductsPage() {
   </main>;
 
   const [{ data: rows, error }, { data: categories }] = await Promise.all([
-    supabase.from("products").select("id,name,description,variant_label,price,currency,stock,image_path,status,category_id,categories(name)").order("created_at", { ascending: false }),
-    supabase.from("categories").select("id,name,parent_id").eq("is_active", true).order("sort_order").order("name"),
+    supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,image_path,status,category_id,categories(name)").order("created_at", { ascending: false }),
+    supabase.from("categories").select("id,name,parent_id,is_active").order("sort_order").order("name"),
   ]);
 
   const products: AdminProduct[] = (rows ?? []).map((row) => {
@@ -39,6 +39,7 @@ export default async function AdminProductsPage() {
       description: row.description,
       variantLabel: row.variant_label ?? "",
       price: Number(row.price),
+      discountPercent: Number(row.discount_percent ?? 0),
       currency: row.currency,
       stock: row.stock,
       imagePath,
@@ -48,17 +49,18 @@ export default async function AdminProductsPage() {
       categoryName: category?.name ?? "Papelería",
     };
   });
-  const allCategories = categories ?? [];
+  const allCategories = (categories ?? []).filter((row) => row.is_active || !(categories ?? []).some((child) => child.parent_id === row.id));
   const categoryOptions: ProductCategory[] = allCategories
     .filter((row) => !row.parent_id)
     .map((row) => ({
       id: row.id,
       name: row.name,
+      isActive: row.is_active,
       subcategories: allCategories
-        .filter((subcategory) => subcategory.parent_id === row.id)
+        .filter((subcategory) => subcategory.parent_id === row.id && subcategory.is_active)
         .map((subcategory) => ({ id: subcategory.id, name: subcategory.name })),
     }))
-    .filter((category) => category.subcategories.length > 0);
+    .filter((category) => category.isActive && category.subcategories.length > 0);
 
   return <ProductManager products={products} categories={categoryOptions} loadError={Boolean(error)} />;
 }

@@ -4,13 +4,15 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { CategoryManager } from "./CategoryManager";
-import { createDeliveryZoneAction, updateDeliveryZoneAction, updateOrderAction } from "@/features/shop/admin-actions";
+import { createDeliveryZoneAction, updateDeliveryZoneAction } from "@/features/shop/admin-actions";
+import { AdminOrderLiveRefresh } from "@/features/shop/AdminOrderLiveRefresh";
+import { OrderReviewForm, OrderStatusForm } from "./OrderActions";
 import styles from "./products/admin.module.css";
 
 export const metadata: Metadata = { title: "Panel de administración · Entre Líneas" };
 export const instant = false;
 
-export default async function AdminDashboard() {
+export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
   if (!getSupabaseConfig()) redirect("/auth");
   const supabase = await createSupabaseServerClient();
   if (!supabase) redirect("/auth");
@@ -18,22 +20,32 @@ export default async function AdminDashboard() {
   if (!user) redirect("/auth");
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
   if (profile?.role !== "admin") redirect("/");
+  const params = await searchParams;
+  const selectedRange = ["day", "week", "month"].includes(params.range ?? "") ? params.range! : "all";
+  const since = new Date();
+  if (selectedRange === "day") since.setHours(0, 0, 0, 0);
+  if (selectedRange === "week") since.setDate(since.getDate() - 7);
+  if (selectedRange === "month") since.setMonth(since.getMonth() - 1);
 
-  const [{ count: productCount }, { count: categoryCount }, usersResult, { data: categoryRows }, { data: zoneRows }, { data: orderRows }] = await Promise.all([
+  let orderQuery = supabase.from("orders").select("id,customer_name,customer_phone,delivery_address,delivery_zone_name,payment_method,payment_status,status,total,created_at").order("created_at", { ascending: false }).limit(300);
+  if (selectedRange !== "all") orderQuery = orderQuery.gte("created_at", since.toISOString());
+  const [{ count: productCount }, { count: categoryCount }, usersResult, { data: categoryRows }, { data: zoneRows }, { data: orderRows }, { data: adminNotices }] = await Promise.all([
     supabase.from("products").select("id", { count: "exact", head: true }),
     supabase.from("categories").select("id", { count: "exact", head: true }),
     supabase.rpc("admin_list_users"),
-    supabase.from("categories").select("id,name,parent_id").eq("is_active", true).order("sort_order").order("name"),
+    supabase.from("categories").select("id,name,parent_id,is_active,discount_percent,description").order("sort_order").order("name"),
     supabase.from("delivery_zones").select("id,name,fee,is_active").order("name"),
-    supabase.from("orders").select("id,customer_name,customer_phone,delivery_address,delivery_zone_name,payment_method,payment_status,status,total,created_at").order("created_at", { ascending: false }).limit(40),
+    orderQuery,
+    supabase.from("order_notifications").select("id,title,message,created_at").eq("user_id", user.id).is("read_at", null).order("created_at", { ascending: false }).limit(5),
   ]);
   const { data: orderItems } = await supabase.from("order_items").select("order_id,product_name,variant_label,quantity").in("order_id", (orderRows ?? []).map((item) => item.id));
   const totalUsers = Array.isArray(usersResult.data) ? usersResult.data.length : 0;
   const categories = categoryRows ?? [];
   const depthFor = (id: string, parentId: string | null) => parentId ? (categories.find((item) => item.id === parentId)?.parent_id ? 2 : 1) : 0;
-  const parents = categories.map((item) => ({ id: item.id, name: item.name, depth: depthFor(item.id, item.parent_id) })).filter((item) => item.depth === 0);
+  const parents = categories.map((item) => ({ id: item.id, name: item.name, parentId: item.parent_id, depth: depthFor(item.id, item.parent_id), isActive: item.is_active, discountPercent: Number(item.discount_percent ?? 0), description: item.description ?? "" }));
 
   return <main className={styles.shell}>
+    <AdminOrderLiveRefresh userId={user.id}/>
     <header className={styles.header}><Link href="/">← Volver a la tienda</Link><span>ENTRE LÍNEAS · ADMINISTRACIÓN</span></header>
     <div className={styles.heading}><div><p className={styles.eyebrow}>CENTRO DE CONTROL</p><h1>Panel de administración</h1><p>Gestiona el catálogo, organiza sus secciones y controla quién tiene acceso.</p></div><div className={styles.headingActions}><span className={styles.adminBadge}>Administrador</span><Link className={styles.createProductLink} href="/admin/products#crear-producto">＋ Crear producto</Link></div></div>
     <section className={styles.stats} aria-label="Resumen de la tienda">
@@ -41,7 +53,8 @@ export default async function AdminDashboard() {
       <article><span>Categorías</span><strong>{categoryCount ?? 0}</strong><a href="#categorias">Organizar catálogo →</a></article>
       <article><span>Personas registradas</span><strong>{totalUsers}</strong><Link href="/admin/users">Gestionar accesos →</Link></article>
     </section>
-    <section id="categorias" className={styles.panel}><div className={styles.panelHeading}><h2>Categorías y subcategorías</h2><p>Ordena productos por familia y formato.</p></div><p className={styles.helper}>Ejemplo: Papelería → Cuadernos → Rayados. Para diferenciar “50 hojas” y “100 hojas”, regístralos como productos separados con su variante, precio e inventario.</p><CategoryManager parents={parents}/></section>
+    {(adminNotices ?? []).length > 0 && <section className={styles.panel}><div className={styles.panelHeading}><h2>Avisos nuevos</h2><Link className={styles.textLink} href="/notificaciones">Ver notificaciones →</Link></div>{adminNotices?.map((notice) => <p className={styles.helper} key={notice.id}><strong>{notice.title}:</strong> {notice.message}</p>)}</section>}
+    <section id="categorias" className={styles.panel}><div className={styles.panelHeading}><h2>Categorías y subcategorías</h2><p>Ordena productos por familia y formato.</p></div><p className={styles.helper}>Crea categorías principales como Joyería o Papelería y dentro crea subcategorías. Para diferenciar “50 hojas” y “100 hojas”, regístralos como productos separados con su variante, precio e inventario.</p><CategoryManager parents={parents}/></section>
     <section className={styles.panel}><div className={styles.panelHeading}><h2>Usuarios y permisos</h2><Link className={styles.textLink} href="/admin/users">Ver usuarios →</Link></div><p className={styles.helper}>Busca cuentas y asigna permisos de administrador cuando corresponda.</p></section>
     <section className={styles.panel}>
       <div className={styles.panelHeading}><h2>Tarifas de domicilio</h2></div>
@@ -50,11 +63,13 @@ export default async function AdminDashboard() {
       {(zoneRows ?? []).map((zone) => <form action={updateDeliveryZoneAction} className={styles.zoneForm} key={zone.id}><input type="hidden" name="id" value={zone.id} /><label>Zona<input name="name" defaultValue={zone.name} required minLength={2} maxLength={100} /></label><label>Domicilio (COP)<input name="fee" type="number" min="0" step="1" defaultValue={zone.fee} required /></label><label className={styles.inlineCheck}><input type="checkbox" name="is_active" defaultChecked={zone.is_active} /> Activa</label><button type="submit">Guardar</button></form>)}
     </section>
     <section className={styles.panel}>
-      <div className={styles.panelHeading}><h2>Pedidos recientes</h2></div>
+      <div className={styles.panelHeading}><h2>Historial de pedidos</h2><span>{(orderRows ?? []).length} pedidos</span></div>
       <p className={styles.helper}>Los pagos por Bre-B quedan pendientes de verificación. Márcalos como pagados solo cuando confirmes que el dinero llegó.</p>
+      <nav className={styles.orderFilters} aria-label="Filtrar historial"><Link aria-current={selectedRange === "day" ? "page" : undefined} href="/admin?range=day#pedidos">Hoy</Link><Link aria-current={selectedRange === "week" ? "page" : undefined} href="/admin?range=week#pedidos">Últimos 7 días</Link><Link aria-current={selectedRange === "month" ? "page" : undefined} href="/admin?range=month#pedidos">Último mes</Link><Link aria-current={selectedRange === "all" ? "page" : undefined} href="/admin#pedidos">Todo</Link></nav>
+      <div id="pedidos" />
       {(orderRows ?? []).length === 0 ? <p className={styles.helper}>Todavía no hay pedidos.</p> : <div className={styles.orderList}>{(orderRows ?? []).map((order) => <article className={styles.orderCard} key={order.id}>
-        <div><strong>Pedido {order.id.slice(0, 8)}</strong><p>{order.customer_name} · {order.customer_phone}</p><p>{order.delivery_address}, {order.delivery_zone_name}</p><p>{(orderItems ?? []).filter((item) => item.order_id === order.id).map((item) => `${item.product_name}${item.variant_label ? ` (${item.variant_label})` : ""} × ${item.quantity}`).join(" · ")}</p><small>{order.payment_method === "breb_transfer" ? "Transferencia Bre-B" : "Contraentrega"} · ${Number(order.total).toLocaleString("es-CO")} COP · {new Date(order.created_at).toLocaleString("es-CO")}</small></div>
-        <form action={updateOrderAction} className={styles.orderStatus}><input type="hidden" name="id" value={order.id} /><label>Pedido<select name="status" defaultValue={order.status}><option value="pending">Pendiente</option><option value="confirmed">Confirmado</option><option value="preparing">Preparando</option><option value="shipped">Enviado</option><option value="delivered">Entregado</option></select></label><label>Pago<select name="payment_status" defaultValue={order.payment_status}><option value="pending">Pendiente</option><option value="pending_verification">Por verificar</option><option value="paid">Pagado</option><option value="rejected">Rechazado</option><option value="refunded">Reembolsado</option></select></label><button type="submit">Actualizar</button></form>
+        <div><strong>Pedido {order.id.slice(0, 8)}</strong><p>{order.customer_name} · {order.customer_phone}</p><p>{order.delivery_address}, {order.delivery_zone_name}</p><p>{(orderItems ?? []).filter((item) => item.order_id === order.id).map((item) => `${item.product_name}${item.variant_label ? ` (${item.variant_label})` : ""} × ${item.quantity}`).join(" · ")}</p><small>{order.payment_method === "breb_transfer" ? "Bre-B" : "Contraentrega"} · {order.payment_status === "pending_verification" ? "Pago por verificar" : order.payment_status === "paid" ? "Pagado" : order.payment_status === "rejected" ? "Rechazado" : "Pendiente de pago"} · ${Number(order.total).toLocaleString("es-CO")} COP · {new Date(order.created_at).toLocaleString("es-CO")}</small></div>
+        {order.status === "cancelled" ? <p className={styles.helper}>Compra cancelada</p> : order.status === "pending" ? <OrderReviewForm id={order.id} paymentMethod={order.payment_method} paymentStatus={order.payment_status}/> : <OrderStatusForm id={order.id} status={order.status}/>}
       </article>)}</div>}
     </section>
   </main>;

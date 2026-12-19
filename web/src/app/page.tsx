@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { PapeleriaPage } from "@/features/catalog/PapeleriaPage";
+import { loadActiveHomeCategories } from "@/features/catalog/actions";
 import { useShopState } from "@/features/shop/ShopStateProvider";
 import styles from "./page.module.css";
 
@@ -13,12 +14,12 @@ const slides = [
   { image: "/images/hero-3.jpg", title: "Detalles especiales, elegidos para ti." },
 ];
 const categories = [
-  { label: "Joyería y accesorios", image: "category-jewelry-clean.jpg", soon: true },
-  { label: "Moda y vestuario", image: "category-fashion-clean.jpg", soon: true },
-  { label: "Detalles y regalos", image: "category-gifts-clean.jpg", soon: true },
-  { label: "Decoración y eventos", image: "category-decor-clean.jpg", soon: true },
-  { label: "Papelería", image: "category-stationery-clean.jpg", soon: false },
-  { label: "Manualidades y creatividad", image: "category-crafts-clean.jpg", soon: true },
+  { label: "Joyería y accesorios", slug: "joyeria-y-accesorios", image: "category-jewelry-clean.jpg", soon: true },
+  { label: "Moda y vestuario", slug: "moda-y-vestuario", image: "category-fashion-clean.jpg", soon: true },
+  { label: "Detalles y regalos", slug: "detalles-y-regalos", image: "category-gifts-clean.jpg", soon: true },
+  { label: "Decoración y eventos", slug: "decoracion-y-eventos", image: "category-decor-clean.jpg", soon: true },
+  { label: "Papelería", slug: "papeleria", image: "category-stationery-clean.jpg", soon: false },
+  { label: "Manualidades y creatividad", slug: "manualidades-y-creatividad", image: "category-crafts-clean.jpg", soon: true },
 ];
 const services = ["Impresión", "Fotocopias", "Escaneo", "Impresión de imágenes y fotografías", "Stickers personalizados"];
 
@@ -70,11 +71,13 @@ export default function Home() {
   const [showPaper, setShowPaper] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
+  const [activeHomeCategories, setActiveHomeCategories] = useState<string[] | null>(null);
   const { cartCount, favorites } = useShopState();
   useEffect(() => {
     const timer = window.setInterval(() => setActiveSlide((slide) => (slide + 1) % slides.length), 10000);
     return () => window.clearInterval(timer);
   }, []);
+  useEffect(() => { loadActiveHomeCategories().then(setActiveHomeCategories); }, []);
   const changeSlide = (step: number) => setActiveSlide((slide) => (slide + step + slides.length) % slides.length);
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -108,19 +111,19 @@ export default function Home() {
       </section>
 
       <section className={styles.section} id="categorias"><div className={styles.sectionHead}><h2>Explora nuestras categorías</h2><a href="#categorias">Ver todas <span>→</span></a></div>
-        <div className={styles.categories}>{categories.map((category, index) => <a className={styles.category} key={category.label} href={category.soon ? "#proximamente" : "#papeleria"} onClick={category.soon ? undefined : (event) => { event.preventDefault(); setShowPaper(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} style={{ backgroundImage: `linear-gradient(0deg,#090807 0%,#090807b8 26%,transparent 82%),url('/images/${category.image}')` }}>
-          <span className={styles.categoryIcon}><CategoryIcon kind={index} /></span><span className={styles.categoryCopy}>{category.soon && <small>Próximamente</small>}<strong>{category.label}</strong></span><span className={styles.chevron} aria-hidden="true">›</span>
-        </a>)}</div>
+        <div className={styles.categories}>{categories.map((category, index) => { const isSoon = activeHomeCategories ? !activeHomeCategories.includes(category.slug) : category.soon; return <a className={styles.category} key={category.label} href={isSoon ? "#proximamente" : "#papeleria"} onClick={isSoon ? undefined : (event) => { event.preventDefault(); setShowPaper(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} style={{ backgroundImage: `linear-gradient(0deg,#090807 0%,#090807b8 26%,transparent 82%),url('/images/${category.image}')` }}>
+          <span className={styles.categoryIcon}><CategoryIcon kind={index} /></span><span className={styles.categoryCopy}>{isSoon && <small>Próximamente</small>}<strong>{category.label}</strong></span><span className={styles.chevron} aria-hidden="true">›</span>
+        </a>; })}</div>
       </section>
       <section className={`${styles.section} ${styles.serviceSection}`} id="servicios"><div className={styles.sectionHead}><h2>Nuestros servicios</h2><a href="#servicios">Ver todos los servicios <span>→</span></a></div><div className={styles.services}>{services.map((service, index) => <article className={styles.service} key={service}><ServiceIcon kind={index}/><strong>{service}</strong></article>)}</div></section>
       <section className={styles.promise} aria-label="Beneficios">{["Envíos locales", "Pagos seguros", "Compra confiable", "Atención personalizada"].map((benefit, index) => <span key={benefit}><BenefitIcon kind={index}/>{benefit}</span>)}</section>
       <footer className={styles.footer} id="nosotros">
         <div><strong>ENTRE LÍNEAS · CONCEPT STORE</strong><p>Un espacio para encontrar cosas bonitas.</p></div>
         <div className={styles.contactLinks} id="contacto" aria-label="Formas de contacto">
-          <a href="mailto:entrelineasaj@gmail.com">Correo: entrelineasaj@gmail.com</a>
-          <a href="https://instagram.com/entrelineasaj" target="_blank" rel="noreferrer">Instagram: @entrelineasaj</a>
-          <a href="https://wa.me/573022164230" target="_blank" rel="noreferrer">WhatsApp: 302 216 4230</a>
-          <a href="https://wa.me/573045901788" target="_blank" rel="noreferrer">WhatsApp: 304 590 1788</a>
+          <a aria-label="Enviar correo a Entre Líneas" href="mailto:entrelineasaj@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span>entrelineasaj@gmail.com</span></a>
+          <a aria-label="Instagram de Entre Líneas" href="https://instagram.com/entrelineasaj" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></svg><span>@entrelineasaj</span></a>
+          <a aria-label="WhatsApp Jesús Gámez" href="https://wa.me/573022164230" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.3-4.1A8 8 0 1 1 20 11.5Z"/><path d="M9 8c.5 3 2 4.5 5 5l1-1 2 1c-.4 2-1.5 2-2.5 2-3.5-.5-6.5-3.5-7-7 0-1 .5-2 2-2.5l1 2Z"/></svg><span>302 216 4230</span></a>
+          <a aria-label="WhatsApp Alison Matute" href="https://wa.me/573045901788" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.3-4.1A8 8 0 1 1 20 11.5Z"/><path d="M9 8c.5 3 2 4.5 5 5l1-1 2 1c-.4 2-1.5 2-2.5 2-3.5-.5-6.5-3.5-7-7 0-1 .5-2 2-2.5l1 2Z"/></svg><span>304 590 1788</span></a>
         </div>
         <span>© 2026 Entre Líneas</span>
       </footer>

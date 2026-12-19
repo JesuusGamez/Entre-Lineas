@@ -30,6 +30,7 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   const parentCategoryId = String(formData.get("parent_category_id") ?? "").trim();
   const categoryId = String(formData.get("category_id") ?? "");
   const price = Number(formData.get("price"));
+  const discountPercent = Number(formData.get("discount_percent") ?? 0);
   const stock = Number(formData.get("stock"));
   const variantLabel = String(formData.get("variant_label") ?? "").trim();
   const isActive = formData.get("is_active") === "on";
@@ -39,6 +40,7 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   if (!parentCategoryId) return failure("Selecciona una categoría.");
   if (!categoryId) return failure("Selecciona una subcategoría.");
   if (!Number.isFinite(price) || price < 0) return failure("Escribe un precio válido en pesos colombianos.");
+  if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) return failure("El descuento debe estar entre 0 y 100%.");
   if (!Number.isInteger(stock) || stock < 0) return failure("La cantidad disponible debe ser un número entero igual o mayor que cero.");
   if (description.length > 1000 || variantLabel.length > 100) return failure("La descripción o presentación supera el límite permitido.");
 
@@ -48,6 +50,8 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
     return failure("No pudimos validar la subcategoría. Actualiza la página y vuelve a intentarlo.");
   }
   if (!category) return failure("La subcategoría no corresponde a la categoría seleccionada. Elige ambas de nuevo.");
+  const { data: rootCategory } = await supabase.from("categories").select("is_active").eq("id", parentCategoryId).maybeSingle();
+  if (!rootCategory?.is_active) return failure("La categoría principal está marcada como próximamente. Actívala antes de publicar productos.");
 
   const slug = slugify([name, variantLabel].filter(Boolean).join(" "));
   if (!slug) return failure("El nombre debe incluir letras o números para identificar el producto.");
@@ -78,6 +82,7 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
     description,
     variant_label: variantLabel,
     price,
+    discount_percent: discountPercent,
     stock,
     image_path: imagePath,
     status: isActive ? "active" : "draft",
@@ -116,20 +121,37 @@ export async function createCategoryAction(_state: AdminActionState, formData: F
   const description = String(formData.get("description") ?? "").trim();
   const parentId = String(formData.get("parent_id") ?? "").trim();
   if (name.length < 2 || name.length > 80) return failure("El nombre debe tener entre 2 y 80 caracteres.");
-  if (!parentId) return failure("Selecciona la categoría principal (por ejemplo, Papelería o Cuadernos).");
-  const { data: parent } = await supabase.from("categories").select("id,parent_id").eq("id", parentId).eq("is_active", true).maybeSingle();
-  if (!parent) return failure("La categoría principal no existe o está inactiva.");
-  if (parent.parent_id) {
+  const { data: parent } = parentId ? await supabase.from("categories").select("id,parent_id").eq("id", parentId).maybeSingle() : { data: null };
+  if (parentId && !parent) return failure("La categoría principal no existe.");
+  if (parent?.parent_id) {
     const { data: ancestor } = await supabase.from("categories").select("parent_id").eq("id", parent.parent_id).maybeSingle();
     if (ancestor?.parent_id) return failure("Por ahora la estructura permite categoría y subcategoría; usa la variante del producto para indicar formato y cantidad de hojas.");
   }
   const slug = slugify(name);
   if (!slug) return failure("Escribe un nombre de categoría válido.");
-  const { error } = await supabase.from("categories").insert({ parent_id: parentId, name, slug, description, is_active: true });
+  const { error } = await supabase.from("categories").insert({ parent_id: parentId || null, name, slug, description, is_active: formData.get("availability") !== "coming_soon" });
   if (error?.code === "23505") return failure("Ya existe una categoría con ese nombre o identificador.");
   if (error) return failure("No se pudo guardar la categoría.");
   updateTag("catalog");
+  updateTag("home-categories");
+  revalidatePath("/");
   return { message: "Categoría agregada.", success: true };
+}
+
+export async function updateCategoryAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const supabase = await authorizedAdmin();
+  if (!supabase) return failure("Inicia sesión con una cuenta administradora.");
+  const id = String(formData.get("category_id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const discountPercent = Number(formData.get("discount_percent") ?? 0);
+  if (!id || name.length < 2 || name.length > 80 || description.length > 300) return failure("Revisa el nombre y la descripción de la categoría.");
+  if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) return failure("El descuento debe estar entre 0 y 100%.");
+  const { error } = await supabase.from("categories").update({ name, slug: slugify(name), description, discount_percent: discountPercent, is_active: formData.get("is_active") === "on", updated_at: new Date().toISOString() }).eq("id", id);
+  if (error?.code === "23505") return failure("Ya existe una categoría con ese nombre.");
+  if (error) return failure("No se pudieron guardar los cambios de la categoría.");
+  updateTag("catalog"); updateTag("home-categories"); revalidatePath("/"); revalidatePath("/admin");
+  return { message: "Categoría actualizada.", success: true };
 }
 
 export async function changeUserRoleAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
@@ -147,14 +169,56 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   const supabase = await authorizedAdmin();
   if (!supabase) return failure("No tienes permisos para editar productos.");
   const productId = String(formData.get("product_id") ?? "");
+  const name = String(formData.get("name") ?? "").trim();
+  const description = String(formData.get("description") ?? "").trim();
+  const variantLabel = String(formData.get("variant_label") ?? "").trim();
+  const categoryId = String(formData.get("category_id") ?? "");
   const price = Number(formData.get("price"));
+  const discountPercent = Number(formData.get("discount_percent") ?? 0);
   const stock = Number(formData.get("stock"));
   const status = String(formData.get("status") ?? "");
-  if (!productId || !Number.isFinite(price) || price < 0) return failure("Escribe un precio válido en pesos colombianos.");
+  if (!productId || name.length < 2 || name.length > 120 || description.length > 1000 || variantLabel.length > 100 || !categoryId || !Number.isFinite(price) || price < 0) return failure("Revisa el nombre, categoría, descripción y precio del producto.");
+  if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) return failure("El descuento debe estar entre 0 y 100%.");
   if (!Number.isInteger(stock) || stock < 0) return failure("El inventario debe ser un número entero igual o mayor que cero.");
   if (!["active", "draft", "archived"].includes(status)) return failure("Elige un estado válido.");
-  const { error } = await supabase.from("products").update({ price, stock, status }).eq("id", productId);
-  if (error) return failure("No se pudieron guardar los cambios.");
-  updateTag("catalog");
+  const { data: category } = await supabase.from("categories").select("id,parent_id").eq("id", categoryId).eq("is_active", true).maybeSingle();
+  if (!category?.parent_id) return failure("Selecciona una subcategoría activa.");
+  const { data: rootCategory } = await supabase.from("categories").select("is_active").eq("id", category.parent_id).maybeSingle();
+  if (!rootCategory?.is_active) return failure("La categoría principal está marcada como próximamente.");
+  const imageEntry = formData.get("image_file");
+  let newImagePath: string | undefined;
+  if (imageEntry instanceof File && imageEntry.size > 0) {
+    const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
+    const extension = extensions[imageEntry.type];
+    if (!extension) return failure("La foto debe estar en formato JPG, PNG o WebP.");
+    if (imageEntry.size > 4 * 1024 * 1024) return failure("La foto no puede superar los 4 MB.");
+    newImagePath = `${crypto.randomUUID()}.${extension}`;
+    const { error: uploadError } = await supabase.storage.from("product-images").upload(newImagePath, imageEntry, { contentType: imageEntry.type, upsert: false });
+    if (uploadError) return failure("No se pudo subir la foto del producto.");
+  }
+  const { data: oldProduct } = await supabase.from("products").select("image_path").eq("id", productId).maybeSingle();
+  const updates: Record<string, string | number> = { category_id: categoryId, name, slug: slugify([name, variantLabel].filter(Boolean).join(" ")), description, variant_label: variantLabel, price, discount_percent: discountPercent, stock, status };
+  if (newImagePath) updates.image_path = newImagePath;
+  const { error } = await supabase.from("products").update(updates).eq("id", productId);
+  if (error) {
+    if (newImagePath) await supabase.storage.from("product-images").remove([newImagePath]);
+    return failure(error.code === "23505" ? "Ya existe un producto con ese nombre y presentación." : "No se pudieron guardar los cambios.");
+  }
+  if (newImagePath && oldProduct?.image_path) await supabase.storage.from("product-images").remove([oldProduct.image_path]);
+  updateTag("catalog"); revalidatePath("/admin/products"); revalidatePath("/");
   return { message: "Producto actualizado.", success: true };
+}
+
+export async function deleteProductAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const supabase = await authorizedAdmin();
+  if (!supabase) return failure("No tienes permisos para eliminar productos.");
+  const id = String(formData.get("product_id") ?? "");
+  if (!id) return failure("No encontramos el producto que quieres eliminar.");
+  const { data: product } = await supabase.from("products").select("image_path").eq("id", id).maybeSingle();
+  if (!product) return failure("El producto ya no existe o ya fue eliminado.");
+  const { error } = await supabase.from("products").delete().eq("id", id);
+  if (error) return failure("No se pudo eliminar el producto. Actualiza la página e inténtalo de nuevo.");
+  if (product.image_path) await supabase.storage.from("product-images").remove([product.image_path]);
+  updateTag("catalog"); revalidatePath("/admin/products"); revalidatePath("/");
+  return { message: "Producto eliminado.", success: true };
 }

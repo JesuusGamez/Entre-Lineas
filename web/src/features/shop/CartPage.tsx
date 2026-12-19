@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useShopState } from "./ShopStateProvider";
-import { loadDeliveryZones, submitStoreOrder, type DeliveryZone } from "./actions";
+import { cancelOrderAction, loadDeliveryZones, reportTransferAction, submitStoreOrder, type DeliveryZone } from "./actions";
 import styles from "./shop.module.css";
 
 const money = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
@@ -16,6 +16,9 @@ export function CartPage() {
   const [message, setMessage] = useState("");
   const [order, setOrder] = useState<{ id: string; total: number; paymentMethod: "cash_on_delivery" | "breb_transfer" } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [orderMessage, setOrderMessage] = useState("");
+  const [transferReported, setTransferReported] = useState(false);
+  const [cancelledMessage, setCancelledMessage] = useState("");
   useEffect(() => { loadDeliveryZones().then(setZones); }, []);
   const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
@@ -33,14 +36,26 @@ export function CartPage() {
     setBusy(false);
     if (!result.success) { setMessage(result.message); return; }
     setOrder({ id: result.orderId, total: result.total, paymentMethod: result.paymentMethod });
+    setOrderMessage(""); setTransferReported(false);
     clearCart();
+  }
+
+  async function reportTransfer() {
+    if (!order) return;
+    setBusy(true); const result = await reportTransferAction(order.id); setOrderMessage(result); setTransferReported(result.startsWith("Avisamos")); setBusy(false);
+  }
+  async function cancelOrder() {
+    if (!order) return;
+    setBusy(true); const result = await cancelOrderAction(order.id); setBusy(false);
+    if (result.startsWith("El pedido se canceló")) { setCancelledMessage(result); setOrder(null); }
+    else setOrderMessage(result);
   }
 
   return <main className={styles.page}>
     <Link className={styles.back} href="/#categorias">← Seguir comprando</Link>
     <p className={styles.eyebrow}>ENTRE LÍNEAS · TU SELECCIÓN</p>
     <h1>Tu carrito</h1>
-    {cart.length === 0 ? <section className={styles.empty}><span aria-hidden="true">♧</span><h2>Tu carrito está vacío.</h2><p>Cuando agregues productos de papelería, aparecerán aquí.</p><Link className={styles.primary} href="/#categorias">Explorar la tienda</Link></section> : <>
+    {cart.length === 0 && !order ? cancelledMessage ? <section className={styles.empty}><span aria-hidden="true">✓</span><h2>Estado del pedido</h2><p>{cancelledMessage}</p><Link className={styles.primary} href="/#categorias">Volver a la tienda</Link></section> : <section className={styles.empty}><span aria-hidden="true">♧</span><h2>Tu carrito está vacío.</h2><p>Cuando agregues productos de papelería, aparecerán aquí.</p><Link className={styles.primary} href="/#categorias">Explorar la tienda</Link></section> : <>
       <div className={styles.items}>{cart.map((item) => <article className={styles.item} key={item.id}>
         <div className={styles.image}>{item.imageUrl ? <Image src={item.imageUrl} alt="" fill sizes="90px" unoptimized /> : <span>ENTRE LÍNEAS</span>}</div>
         <div className={styles.itemInfo}><small>{item.categoryName}</small><h2>{item.name}</h2><strong>{money.format(item.price)}</strong></div>
@@ -49,7 +64,7 @@ export function CartPage() {
         <button className={styles.remove} type="button" onClick={() => removeFromCart(item.id)} aria-label={`Quitar ${item.name} del carrito`}>Quitar</button>
       </article>)}</div>
       <section className={styles.summary}><p><span>Subtotal estimado</span><strong>{money.format(total)}</strong></p><small>El precio final y el inventario se vuelven a validar al confirmar.</small></section>
-      {order ? <section className={styles.checkoutBox} aria-live="polite"><p className={styles.eyebrow}>PEDIDO REGISTRADO</p><h2>Gracias por tu compra</h2><p>Número de pedido: <strong>{order.id}</strong></p><p>Total confirmado: <strong>{money.format(order.total)}</strong></p>{order.paymentMethod === "breb_transfer" ? <><p>Transfiere por Bre-B a una de estas llaves (teléfono) y espera confirmación del pago:</p><div className={styles.paymentKey}><strong>302 216 4230</strong><span>Jesús Gámez</span></div><div className={styles.paymentKey}><strong>304 590 1788</strong><span>Alison Matute</span></div></> : <p>El pago es contraentrega. Te contactaremos para confirmar el envío.</p>}<div className={styles.orderContact}><a href={`mailto:entrelineasaj@gmail.com?subject=${encodeURIComponent(`Pedido ${order.id}`)}&body=${encodeURIComponent(`Hola, comparto mi pedido ${order.id} por ${money.format(order.total)}.`)}`}>Avisar por correo</a><a href={`https://wa.me/573022164230?text=${encodeURIComponent(`Hola, acabo de hacer el pedido ${order.id} por ${money.format(order.total)}.`)}`} target="_blank" rel="noreferrer">Avisar a Jesús por WhatsApp</a><a href={`https://wa.me/573045901788?text=${encodeURIComponent(`Hola, acabo de hacer el pedido ${order.id} por ${money.format(order.total)}.`)}`} target="_blank" rel="noreferrer">Avisar a Alison por WhatsApp</a></div></section> : <form className={styles.checkoutBox} action={placeOrder}>
+      {order ? <section className={styles.checkoutBox} aria-live="polite"><p className={styles.eyebrow}>PEDIDO RECIBIDO · PENDIENTE DE REVISIÓN</p><h2>Pedido {order.id.slice(0, 8)}</h2><p>Total: <strong>{money.format(order.total)}</strong></p>{order.paymentMethod === "breb_transfer" ? <><p>Transfiere el total exacto usando una de estas llaves Bre-B:</p><div className={styles.paymentKeyList}>{["302 216 4230", "@3022164230", "300 908 5228", "@3009085228", "@NAK019", "@JQM354"].map((key) => <div className={styles.paymentKey} key={key}><strong>{key}</strong></div>)}</div><p className={styles.paymentNote}>Antes de confirmar el envío, revisa que el titular o receptor indicado por tu banco sea Jesús Gámez o Alison Matute.</p><p>El inventario sigue disponible hasta que el administrador confirme el pago.</p>{orderMessage && <p role="status">{orderMessage}</p>}<button className={styles.primary} type="button" onClick={reportTransfer} disabled={busy || transferReported}>{transferReported ? "Pago reportado" : busy ? "Enviando aviso…" : "Ya realicé el pago"}</button></> : <p>Tu pedido contraentrega quedó enviado para revisión. El inventario se actualiza cuando el equipo confirme el pago al recibirlo.</p>}<button className={styles.cancelOrder} type="button" onClick={cancelOrder} disabled={busy}>Cancelar la compra</button><p className={styles.checkoutNote}>El equipo revisará tu pedido. Consulta las actualizaciones en Notificaciones.</p><Link href="/notificaciones">Ver mis notificaciones →</Link></section> : <form className={styles.checkoutBox} action={placeOrder}>
         <p className={styles.eyebrow}>ENTREGA Y PAGO</p><h2>Completa tu pedido</h2>
         <label>Nombre completo<input name="customerName" required minLength={2} maxLength={120} autoComplete="name" /></label>
         <label>Teléfono de contacto<input name="customerPhone" required minLength={7} maxLength={30} autoComplete="tel" /></label>
