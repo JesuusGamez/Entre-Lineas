@@ -26,7 +26,7 @@ export default async function AdminProductsPage() {
   </main>;
 
   const [{ data: rows, error }, { data: categories }] = await Promise.all([
-    supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,image_path,status,category_id,categories(name)").order("created_at", { ascending: false }),
+    supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,image_path,status,category_id,customization_enabled,customization_fields,customization_image_required,categories(name)").order("created_at", { ascending: false }),
     supabase.from("categories").select("id,name,parent_id,is_active").order("sort_order").order("name"),
   ]);
 
@@ -47,6 +47,9 @@ export default async function AdminProductsPage() {
       status: row.status,
       categoryId: row.category_id,
       categoryName: category?.name ?? "Papelería",
+      customizationEnabled: Boolean(row.customization_enabled),
+      customizationFields: Array.isArray(row.customization_fields) ? row.customization_fields : [],
+      customizationImageRequired: Boolean(row.customization_image_required),
     };
   });
   const allCategories = (categories ?? []).filter((row) => row.is_active || !(categories ?? []).some((child) => child.parent_id === row.id));

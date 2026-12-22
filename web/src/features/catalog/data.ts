@@ -16,6 +16,9 @@ export type CatalogProduct = {
   categorySlug: string;
   rootCategorySlug: string | null;
   imageUrl: string | null;
+  customizationEnabled: boolean;
+  customizationFields: string[];
+  customizationImageRequired: boolean;
 };
 
 export async function getCatalogProducts(): Promise<CatalogProduct[] | null> {
@@ -34,7 +37,7 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
   });
   const { data, error } = await supabase
     .from("products")
-    .select("id,name,description,variant_label,price,discount_percent,currency,stock,image_path,categories!inner(id,name,slug,parent_id,discount_percent,is_active)")
+    .select("id,name,description,variant_label,price,discount_percent,currency,stock,image_path,customization_enabled,customization_fields,customization_image_required,categories!inner(id,name,slug,parent_id,discount_percent,is_active)")
     .eq("status", "active")
     .eq("categories.is_active", true)
     .order("sort_order", { ascending: true })
@@ -70,6 +73,9 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
       categorySlug: category.slug,
       rootCategorySlug: category.parent_id ? roots.get(category.parent_id)?.slug ?? null : category.slug,
       imageUrl,
+      customizationEnabled: Boolean(row.customization_enabled),
+      customizationFields: Array.isArray(row.customization_fields) ? row.customization_fields : [],
+      customizationImageRequired: Boolean(row.customization_image_required),
     };
   }).filter((product) => {
     const category = productCategories.get(product.id);

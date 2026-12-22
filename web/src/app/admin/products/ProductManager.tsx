@@ -13,6 +13,7 @@ export type AdminProduct = {
   variantLabel: string;
   stock: number; imagePath: string | null; imageUrl: string | null; status: string;
   categoryId: string; categoryName: string;
+  customizationEnabled: boolean; customizationFields: string[]; customizationImageRequired: boolean;
 };
 const initialState: AdminActionState = { message: "", success: false };
 
@@ -32,6 +33,9 @@ function ProductEditor({ product, categories }: { product: AdminProduct; categor
       <label>Inventario<input type="number" name="stock" min="0" step="1" defaultValue={product.stock} required/></label>
       <label>Visibilidad<select name="status" defaultValue={product.status}><option value="active">Publicado</option><option value="draft">Borrador</option><option value="archived">Archivado</option></select></label>
       <label className={styles.fullField}>Descripción<textarea name="description" defaultValue={product.description} maxLength={1000} rows={3}/></label>
+      <label><input type="checkbox" name="customization_enabled" defaultChecked={product.customizationEnabled}/> Permitir personalización del cliente</label>
+      <label className={styles.fullField}>Datos que debe indicar, uno por línea<textarea name="customization_fields" defaultValue={product.customizationFields.join("\n")} maxLength={500} rows={3} placeholder="Talla\nTexto para imprimir"/></label>
+      <label className={styles.fullField}><input type="checkbox" name="customization_image_required" defaultChecked={product.customizationImageRequired}/> Solicitar imagen o referencia del cliente</label>
       <label className={styles.fullField}>Cambiar foto<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"/><small>Opcional · JPG, PNG o WebP · máximo 4 MB</small></label>
       <div className={styles.editButtons}><button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar cambios"}</button>{state.message && <small className={state.success ? styles.success : styles.error} role="status">{state.message}</small>}</div>
     </form></details>
@@ -62,6 +66,9 @@ export function ProductManager({ products, categories, loadError }: { products: 
         <label>Unidades disponibles<input type="number" name="stock" required min="0" step="1" defaultValue="0"/></label>
         <label>Presentación o variante<input name="variant_label" maxLength={100} placeholder="Ej. Cuadriculado · 100 hojas"/><small>Opcional. Cada presentación usa su propio precio y stock.</small></label>
         <label className={styles.wide}>Descripción<textarea name="description" maxLength={1000} rows={3} placeholder="Describe brevemente el producto"/></label>
+        <label className={`${styles.checkLabel} ${styles.wide}`}><input type="checkbox" name="customization_enabled"/><span>Producto personalizable · el cliente podrá indicar detalles y adjuntar su referencia</span></label>
+        <label className={styles.wide}>Datos que debe indicar el cliente, uno por línea<textarea name="customization_fields" maxLength={500} rows={3} placeholder="Talla\nIdea o texto que quiere estampar"/><small>Opcional · hasta 8 indicaciones. Ejemplos: talla, color, mensaje o tipo de acabado.</small></label>
+        <label className={`${styles.checkLabel} ${styles.wide}`}><input type="checkbox" name="customization_image_required"/><span>Solicitar una imagen o foto de referencia (máximo 5 MB)</span></label>
         <label className={styles.wide}>Foto del producto<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"/><small>Opcional · JPG, PNG o WebP · máximo 4 MB</small></label>
         <label className={`${styles.checkLabel} ${styles.wide}`}><input type="checkbox" name="is_active" defaultChecked/><span>Publicar al guardar</span></label>
         <div className={styles.formFooter}><button type="submit" className={styles.primary} disabled={pending}>{pending ? "Guardando producto…" : "Agregar producto"}</button>{state.message && <p className={state.success ? styles.success : styles.error} role="status">{state.message}</p>}</div>

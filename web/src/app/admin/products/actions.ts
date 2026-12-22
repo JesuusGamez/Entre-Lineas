@@ -34,6 +34,9 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   const stock = Number(formData.get("stock"));
   const variantLabel = String(formData.get("variant_label") ?? "").trim();
   const isActive = formData.get("is_active") === "on";
+  const customizationEnabled = formData.get("customization_enabled") === "on";
+  const customizationFields = String(formData.get("customization_fields") ?? "").split(/\r?\n/).map((field) => field.trim()).filter(Boolean);
+  const customizationImageRequired = formData.get("customization_image_required") === "on";
   const imageEntry = formData.get("image_file");
 
   if (name.length < 2 || name.length > 120) return failure("El nombre debe tener entre 2 y 120 caracteres.");
@@ -43,6 +46,8 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) return failure("El descuento debe estar entre 0 y 100%.");
   if (!Number.isInteger(stock) || stock < 0) return failure("La cantidad disponible debe ser un número entero igual o mayor que cero.");
   if (description.length > 1000 || variantLabel.length > 100) return failure("La descripción o presentación supera el límite permitido.");
+  if (customizationFields.length > 8 || customizationFields.some((field) => field.length > 60)) return failure("Usa hasta ocho preguntas de personalización, de máximo 60 caracteres cada una.");
+  if (!customizationEnabled && (customizationFields.length || customizationImageRequired)) return failure("Activa la personalización antes de configurar sus requisitos.");
 
   const { data: category, error: categoryError } = await supabase.from("categories").select("id").eq("id", categoryId).eq("parent_id", parentCategoryId).eq("is_active", true).maybeSingle();
   if (categoryError) {
@@ -85,6 +90,9 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
     discount_percent: discountPercent,
     stock,
     image_path: imagePath,
+    customization_enabled: customizationEnabled,
+    customization_fields: customizationEnabled ? customizationFields : [],
+    customization_image_required: customizationEnabled && customizationImageRequired,
     status: isActive ? "active" : "draft",
   }).select("id").single();
   if (error?.code === "23505") {
@@ -238,9 +246,13 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   const discountPercent = formData.has("discount_percent") ? Number(formData.get("discount_percent")) : null;
   const stock = Number(formData.get("stock"));
   const status = String(formData.get("status") ?? "");
+  const customizationEnabled = formData.get("customization_enabled") === "on";
+  const customizationFields = String(formData.get("customization_fields") ?? "").split(/\r?\n/).map((field) => field.trim()).filter(Boolean);
+  const customizationImageRequired = formData.get("customization_image_required") === "on";
   if (!productId || name.length < 2 || name.length > 120 || description.length > 1000 || variantLabel.length > 100 || !categoryId || !Number.isFinite(price) || price < 0) return failure("Revisa el nombre, categoría, descripción y precio del producto.");
   if (discountPercent !== null && (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100)) return failure("El descuento debe estar entre 0 y 100%.");
   if (!Number.isInteger(stock) || stock < 0) return failure("El inventario debe ser un número entero igual o mayor que cero.");
+  if (customizationFields.length > 8 || customizationFields.some((field) => field.length > 60)) return failure("Usa hasta ocho preguntas de personalización, de máximo 60 caracteres cada una.");
   if (!["active", "draft", "archived"].includes(status)) return failure("Elige un estado válido.");
   const { data: category } = await supabase.from("categories").select("id,parent_id").eq("id", categoryId).eq("is_active", true).maybeSingle();
   if (!category?.parent_id) return failure("Selecciona una subcategoría activa.");
@@ -258,7 +270,7 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
     if (uploadError) return failure("No se pudo subir la foto del producto.");
   }
   const { data: oldProduct } = await supabase.from("products").select("image_path").eq("id", productId).maybeSingle();
-  const updates: Record<string, string | number> = { category_id: categoryId, name, slug: slugify([name, variantLabel].filter(Boolean).join(" ")), description, variant_label: variantLabel, price, stock, status };
+  const updates: Record<string, string | number | boolean | string[]> = { category_id: categoryId, name, slug: slugify([name, variantLabel].filter(Boolean).join(" ")), description, variant_label: variantLabel, price, stock, status, customization_enabled: customizationEnabled, customization_fields: customizationEnabled ? customizationFields : [], customization_image_required: customizationEnabled && customizationImageRequired };
   if (discountPercent !== null) updates.discount_percent = discountPercent;
   if (newImagePath) updates.image_path = newImagePath;
   const { error } = await supabase.from("products").update(updates).eq("id", productId);
