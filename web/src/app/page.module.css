@@ -16,3 +16,5 @@
 .footer strong{font-size:11px;letter-spacing:.12em;color:#e8d5ae;font-weight:500}.footer p{margin:8px 0 0}.contactLinks{display:grid;gap:7px}.contactLinks a{color:#d8bf8b;text-decoration:none}.contactLinks a:hover{color:#f6e7c4;text-decoration:underline}
 @media(max-width:660px){.contactLinks{gap:9px}.footer{gap:13px}}
 .contactLinks a{display:flex;align-items:center;gap:9px}.contactLinks svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.categoryNotice{position:fixed;z-index:30;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;max-width:calc(100vw - 28px);padding:13px 17px;border:1px solid #755b31;border-radius:12px;background:#201c16;color:#f2d9a6;box-shadow:0 12px 40px #0009;font-size:13px}.categoryNotice button{border:0;background:transparent;color:inherit;font-size:19px;line-height:1;cursor:pointer}
+@media(max-width:660px){.categoryNotice{bottom:12px;font-size:12px}}

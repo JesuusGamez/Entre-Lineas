@@ -15,12 +15,12 @@ const slides = [
   { image: "/images/hero-3.jpg", title: "Detalles especiales, elegidos para ti." },
 ];
 const categories = [
-  { label: "Joyería y accesorios", slug: "joyeria-y-accesorios", image: "category-jewelry-clean.jpg", soon: true },
-  { label: "Moda y vestuario", slug: "moda-y-vestuario", image: "category-fashion-clean.jpg", soon: true },
-  { label: "Detalles y regalos", slug: "detalles-y-regalos", image: "category-gifts-clean.jpg", soon: true },
-  { label: "Decoración y eventos", slug: "decoracion-y-eventos", image: "category-decor-clean.jpg", soon: true },
+  { label: "Joyería y accesorios", slug: "joyeria-y-accesorios", image: "category-jewelry-clean.jpg", soon: false },
+  { label: "Moda y vestuario", slug: "moda-y-vestuario", image: "category-fashion-clean.jpg", soon: false },
+  { label: "Detalles y regalos", slug: "detalles-y-regalos", image: "category-gifts-clean.jpg", soon: false },
+  { label: "Decoración y eventos", slug: "decoracion-y-eventos", image: "category-decor-clean.jpg", soon: false },
   { label: "Papelería", slug: "papeleria", image: "category-stationery-clean.jpg", soon: false },
-  { label: "Manualidades y creatividad", slug: "manualidades-y-creatividad", image: "category-crafts-clean.jpg", soon: true },
+  { label: "Manualidades y creatividad", slug: "manualidades-y-creatividad", image: "category-crafts-clean.jpg", soon: false },
 ];
 const services = ["Impresión", "Fotocopias", "Escaneo", "Impresión de imágenes y fotografías", "Stickers personalizados"];
 
@@ -70,6 +70,8 @@ function LineIcon({ kind }: { kind: string }) {
 export default function Home() {
   const [activeSlide, setActiveSlide] = useState(0);
   const [showPaper, setShowPaper] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [categoryNotice, setCategoryNotice] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
   const [activeHomeCategories, setActiveHomeCategories] = useState<string[] | null>(null);
@@ -83,6 +85,7 @@ export default function Home() {
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setActiveSearch(searchQuery.trim());
+    setSelectedCategory("");
     setShowPaper(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -102,7 +105,8 @@ export default function Home() {
         {[['Inicio','home','#inicio'],['Categorías','grid','#categorias'],['Servicios','tag','#servicios'],['Ofertas','star','#ofertas'],['Novedades','gift','#novedades'],['Sobre nosotros','info','#nosotros']].map(([label, icon, href], index) => <a key={label} className={index === 0 ? styles.selected : ""} href={href} onClick={(event) => { if (showPaper) { event.preventDefault(); setShowPaper(false); window.setTimeout(() => { window.location.hash = href; }, 0); } else if (index === 0) setShowPaper(false); }}><LineIcon kind={icon}/><span>{label}{index === 1 ? "⌄" : ""}</span></a>)}
       </nav>
 
-      {showPaper ? <PapeleriaPage initialSearchQuery={activeSearch} onBack={() => { setShowPaper(false); setActiveSearch(""); window.scrollTo({ top: 0, behavior: "smooth" }); }} /> : <>
+      {categoryNotice && <div className={styles.categoryNotice} role="status">{categoryNotice}<button type="button" aria-label="Cerrar aviso" onClick={() => setCategoryNotice("")}>×</button></div>}
+      {showPaper ? <PapeleriaPage initialSearchQuery={activeSearch} initialCategorySlug={selectedCategory} categoryTitle={categories.find((category) => category.slug === selectedCategory)?.label ?? "Papelería"} onBack={() => { setShowPaper(false); setSelectedCategory(""); setActiveSearch(""); window.scrollTo({ top: 0, behavior: "smooth" }); }} /> : <>
       <section className={styles.hero} id="inicio" aria-label="Destacados">
         {slides.map((slide, index) => <div key={slide.image} className={`${styles.slide} ${index === activeSlide ? styles.active : ""}`} style={{ backgroundImage: `linear-gradient(90deg,#100f0d 0%,#100f0de8 39%,#100f0d18 75%),url('${slide.image}')` }} aria-hidden={index !== activeSlide} />)}
         <div className={styles.heroArc} />
@@ -112,7 +116,7 @@ export default function Home() {
       </section>
 
       <section className={styles.section} id="categorias"><div className={styles.sectionHead}><h2>Explora nuestras categorías</h2><a href="#categorias">Ver todas <span>→</span></a></div>
-        <div className={styles.categories}>{categories.map((category, index) => { const isSoon = activeHomeCategories ? !activeHomeCategories.includes(category.slug) : category.soon; return <a className={styles.category} key={category.label} href={isSoon ? "#proximamente" : "#papeleria"} onClick={isSoon ? undefined : (event) => { event.preventDefault(); setShowPaper(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} style={{ backgroundImage: `linear-gradient(0deg,#090807 0%,#090807b8 26%,transparent 82%),url('/images/${category.image}')` }}>
+        <div className={styles.categories}>{categories.map((category, index) => { const isSoon = activeHomeCategories ? !activeHomeCategories.includes(category.slug) : category.soon; return <a className={styles.category} key={category.label} href="#categorias" onClick={(event) => { event.preventDefault(); if (isSoon) { setCategoryNotice(`${category.label} estará disponible próximamente.`); return; } setCategoryNotice(""); setSelectedCategory(category.slug); setActiveSearch(""); setShowPaper(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} style={{ backgroundImage: `linear-gradient(0deg,#090807 0%,#090807b8 26%,transparent 82%),url('/images/${category.image}')` }}>
           <span className={styles.categoryIcon}><CategoryIcon kind={index} /></span><span className={styles.categoryCopy}>{isSoon && <small>Próximamente</small>}<strong>{category.label}</strong></span><span className={styles.chevron} aria-hidden="true">›</span>
         </a>; })}</div>
       </section>

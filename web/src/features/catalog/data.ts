@@ -14,6 +14,7 @@ export type CatalogProduct = {
   stock: number;
   categoryName: string;
   categorySlug: string;
+  rootCategorySlug: string | null;
   imageUrl: string | null;
 };
 
@@ -42,7 +43,7 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
   if (error) throw new Error(`No se pudo cargar el catálogo: ${error.message}`);
 
   const rootIds = [...new Set((data ?? []).map((row) => (row.categories as unknown as { parent_id: string | null }).parent_id).filter((id): id is string => Boolean(id)))];
-  const { data: rootRows } = rootIds.length ? await supabase.from("categories").select("id,discount_percent,is_active").in("id", rootIds) : { data: [] };
+  const { data: rootRows } = rootIds.length ? await supabase.from("categories").select("id,slug,discount_percent,is_active").in("id", rootIds) : { data: [] };
   const roots = new Map((rootRows ?? []).map((root) => [root.id, root]));
   const productCategories = new Map((data ?? []).map((row) => [row.id, row.categories as unknown as { parent_id: string | null }]));
 
@@ -67,6 +68,7 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
       stock: row.stock,
       categoryName: category.name,
       categorySlug: category.slug,
+      rootCategorySlug: category.parent_id ? roots.get(category.parent_id)?.slug ?? null : category.slug,
       imageUrl,
     };
   }).filter((product) => {

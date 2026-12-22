@@ -5,6 +5,8 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { CategoryManager } from "./CategoryManager";
 import { DiscountManager } from "./DiscountManager";
+import { AdminDashboardTabs } from "./AdminDashboardTabs";
+import { UserManager, type AdminUser } from "./users/UserManager";
 import { createDeliveryZoneAction, updateDeliveryZoneAction } from "@/features/shop/admin-actions";
 import { AdminOrderLiveRefresh } from "@/features/shop/AdminOrderLiveRefresh";
 import { OrderReviewForm, OrderStatusForm } from "./OrderActions";
@@ -13,7 +15,7 @@ import styles from "./products/admin.module.css";
 export const metadata: Metadata = { title: "Panel de administración · Entre Líneas" };
 export const instant = false;
 
-export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
+export default async function AdminDashboard({ searchParams }: { searchParams: Promise<{ range?: string; tab?: string }> }) {
   if (!getSupabaseConfig()) redirect("/auth");
   const supabase = await createSupabaseServerClient();
   if (!supabase) redirect("/auth");
@@ -22,6 +24,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
   if (profile?.role !== "admin") redirect("/");
   const params = await searchParams;
+  const selectedTab = params.tab ?? "";
   const selectedRange = ["day", "week", "month"].includes(params.range ?? "") ? params.range! : "all";
   const now = new Date();
   const bogotaDate = new Intl.DateTimeFormat("en-US", { timeZone: "America/Bogota", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(now);
@@ -45,6 +48,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   ]);
   const { data: orderItems } = await supabase.from("order_items").select("order_id,product_name,variant_label,quantity").in("order_id", (orderRows ?? []).map((item) => item.id));
   const totalUsers = Array.isArray(usersResult.data) ? usersResult.data.length : 0;
+  const adminUsers = (Array.isArray(usersResult.data) ? usersResult.data : []) as AdminUser[];
   const categories = categoryRows ?? [];
   const depthFor = (id: string, parentId: string | null) => parentId ? (categories.find((item) => item.id === parentId)?.parent_id ? 2 : 1) : 0;
   const parents = categories.map((item) => ({ id: item.id, name: item.name, parentId: item.parent_id, depth: depthFor(item.id, item.parent_id), isActive: item.is_active, discountPercent: Number(item.discount_percent ?? 0), description: item.description ?? "" }));
@@ -63,24 +67,26 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
       <article><span>Personas registradas</span><strong>{totalUsers}</strong><Link href="/admin/users">Gestionar accesos →</Link></article>
     </section>
     {(adminNotices ?? []).length > 0 && <section className={styles.panel}><div className={styles.panelHeading}><h2>Avisos nuevos</h2><Link className={styles.textLink} href="/notificaciones">Ver notificaciones →</Link></div>{adminNotices?.map((notice) => <p className={styles.helper} key={notice.id}><strong>{notice.title}:</strong> {notice.message}</p>)}</section>}
-    <section id="categorias" className={styles.panel}><div className={styles.panelHeading}><h2>Categorías y subcategorías</h2><p>Ordena productos por familia y formato.</p></div><p className={styles.helper}>Crea categorías principales como Joyería o Papelería y dentro crea subcategorías. Para diferenciar “50 hojas” y “100 hojas”, regístralos como productos separados con su variante, precio e inventario.</p><CategoryManager parents={parents}/></section>
-    <section className={styles.panel}><div className={styles.panelHeading}><h2>Descuentos rápidos</h2><p>Selecciona un producto o categoría y define el porcentaje.</p></div><DiscountManager targets={discountTargets}/></section>
-    <section className={styles.panel}><div className={styles.panelHeading}><h2>Usuarios y permisos</h2><Link className={styles.textLink} href="/admin/users">Ver usuarios →</Link></div><p className={styles.helper}>Busca cuentas y asigna permisos de administrador cuando corresponda.</p></section>
-    <section className={styles.panel}>
+    <AdminDashboardTabs initialTab={selectedTab} sections={[
+      { id: "catalogo", label: "Catálogo", content: <section id="categorias" className={styles.panel}><div className={styles.panelHeading}><h2>Categorías y subcategorías</h2><p>Ordena productos por familia y formato.</p></div><p className={styles.helper}>Todas las categorías empiezan disponibles. Puedes pausarlas desde aquí para mostrar “Próximamente”; al volver a activarlas, los clientes podrán entrar de nuevo. Para diferenciar “50 hojas” y “100 hojas”, regístralos como productos separados con su variante, precio e inventario.</p><CategoryManager parents={parents}/><div className={styles.catalogTabActions}><Link className={styles.createProductLink} href="/admin/products">Administrar productos →</Link></div></section> },
+      { id: "descuentos", label: "Descuentos", content: <section className={styles.panel}><div className={styles.panelHeading}><h2>Descuentos rápidos</h2><p>Selecciona un producto o categoría y define el porcentaje.</p></div><DiscountManager targets={discountTargets}/></section> },
+      { id: "usuarios", label: "Usuarios", content: <section className={styles.panel}><div className={styles.panelHeading}><h2>Usuarios y permisos</h2><p>{totalUsers} cuentas registradas</p></div><p className={styles.helper}>Busca las cuentas registradas, asigna permisos de administrador o suspende el acceso.</p><UserManager users={adminUsers}/></section> },
+      { id: "entregas", label: "Entregas", content: <section className={styles.panel}>
       <div className={styles.panelHeading}><h2>Tarifas de domicilio</h2></div>
       <p className={styles.helper}>Crea una zona con su valor. El cliente escogerá la zona durante la compra y la tarifa quedará guardada en el pedido.</p>
       <form action={createDeliveryZoneAction} className={styles.zoneForm}><label>Zona o barrio<input name="name" required minLength={2} maxLength={100} placeholder="Ej. Centro" /></label><label>Domicilio (COP)<input name="fee" type="number" min="0" step="1" required placeholder="5000" /></label><button type="submit">＋ Agregar zona</button></form>
       {(zoneRows ?? []).map((zone) => <form action={updateDeliveryZoneAction} className={styles.zoneForm} key={zone.id}><input type="hidden" name="id" value={zone.id} /><label>Zona<input name="name" defaultValue={zone.name} required minLength={2} maxLength={100} /></label><label>Domicilio (COP)<input name="fee" type="number" min="0" step="1" defaultValue={zone.fee} required /></label><label className={styles.inlineCheck}><input type="checkbox" name="is_active" defaultChecked={zone.is_active} /> Activa</label><button type="submit">Guardar</button></form>)}
-    </section>
-    <section className={styles.panel}>
+      </section> },
+      { id: "pedidos", label: "Pedidos", content: <section className={styles.panel}>
       <div className={styles.panelHeading}><h2>Historial de pedidos</h2><span>{(orderRows ?? []).length} pedidos</span></div>
       <p className={styles.helper}>Los pagos por Bre-B quedan pendientes de verificación. Márcalos como pagados solo cuando confirmes que el dinero llegó.</p>
-      <nav className={styles.orderFilters} aria-label="Filtrar historial"><Link aria-current={selectedRange === "day" ? "page" : undefined} href="/admin?range=day#pedidos">Hoy</Link><Link aria-current={selectedRange === "week" ? "page" : undefined} href="/admin?range=week#pedidos">Últimos 7 días</Link><Link aria-current={selectedRange === "month" ? "page" : undefined} href="/admin?range=month#pedidos">Último mes</Link><Link aria-current={selectedRange === "all" ? "page" : undefined} href="/admin#pedidos">Todo</Link></nav>
+      <nav className={styles.orderFilters} aria-label="Filtrar historial"><Link aria-current={selectedRange === "day" ? "page" : undefined} href="/admin?range=day&tab=pedidos#pedidos">Hoy</Link><Link aria-current={selectedRange === "week" ? "page" : undefined} href="/admin?range=week&tab=pedidos#pedidos">Últimos 7 días</Link><Link aria-current={selectedRange === "month" ? "page" : undefined} href="/admin?range=month&tab=pedidos#pedidos">Último mes</Link><Link aria-current={selectedRange === "all" ? "page" : undefined} href="/admin?tab=pedidos#pedidos">Todo</Link></nav>
       <div id="pedidos" />
       {(orderRows ?? []).length === 0 ? <p className={styles.helper}>Todavía no hay pedidos.</p> : <div className={styles.orderList}>{(orderRows ?? []).map((order) => <article className={styles.orderCard} key={order.id}>
         <div><strong>Pedido {order.id.slice(0, 8)}</strong><p>{order.customer_name} · {order.customer_phone}</p><p>{order.delivery_address}, {order.delivery_zone_name}</p><p>{(orderItems ?? []).filter((item) => item.order_id === order.id).map((item) => `${item.product_name}${item.variant_label ? ` (${item.variant_label})` : ""} × ${item.quantity}`).join(" · ")}</p><strong className={styles.orderAmount}>{Number(order.total).toLocaleString("es-CO")} COP</strong><small>{order.payment_method === "breb_transfer" ? "Bre-B" : "Contraentrega"} · {order.payment_status === "pending_verification" ? "Pago por verificar" : order.payment_status === "paid" ? "Pagado" : order.payment_status === "rejected" ? "Rechazado" : "Pendiente de pago"} · {new Date(order.created_at).toLocaleString("es-CO")}</small></div>
         {order.status === "cancelled" ? <p className={styles.helper}>Compra cancelada</p> : order.status === "pending" ? <OrderReviewForm id={order.id} paymentMethod={order.payment_method} paymentStatus={order.payment_status}/> : <OrderStatusForm id={order.id} status={order.status}/>}
       </article>)}</div>}
-    </section>
+      </section> },
+    ]}/>
   </main>;
 }

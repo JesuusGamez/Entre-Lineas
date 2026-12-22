@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useShopState } from "./ShopStateProvider";
 import { cancelOrderAction, loadDeliveryZones, reportTransferAction, submitStoreOrder, type DeliveryZone } from "./actions";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import styles from "./shop.module.css";
 
 const money = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
@@ -19,7 +20,27 @@ export function CartPage() {
   const [orderMessage, setOrderMessage] = useState("");
   const [transferReported, setTransferReported] = useState(false);
   const [cancelledMessage, setCancelledMessage] = useState("");
-  useEffect(() => { loadDeliveryZones().then(setZones); }, []);
+  const [authStatus, setAuthStatus] = useState<"loading" | "signed-in" | "signed-out">("loading");
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
+  const [address, setAddress] = useState("");
+  useEffect(() => {
+    loadDeliveryZones().then(setZones);
+    let alive = true;
+    const supabase = createSupabaseBrowserClient();
+    if (!supabase) { void Promise.resolve().then(() => { if (alive) setAuthStatus("signed-out"); }); return () => { alive = false; }; }
+    supabase.auth.getUser().then(async ({ data: { user } }) => {
+      if (!alive) return;
+      if (!user) { setAuthStatus("signed-out"); return; }
+      const { data: profile } = await supabase.from("profiles").select("full_name,phone,address").eq("id", user.id).maybeSingle();
+      if (!alive) return;
+      setCustomerName(profile?.full_name || user.user_metadata?.full_name || "");
+      setCustomerPhone(profile?.phone || "");
+      setAddress(profile?.address || "");
+      setAuthStatus("signed-in");
+    });
+    return () => { alive = false; };
+  }, []);
   const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
 
   async function placeOrder(formData: FormData) {
@@ -66,14 +87,15 @@ export function CartPage() {
       <section className={styles.summary}><p><span>Subtotal estimado</span><strong>{money.format(total)}</strong></p><small>El precio final y el inventario se vuelven a validar al confirmar.</small></section>
       {order ? <section className={styles.checkoutBox} aria-live="polite"><p className={styles.eyebrow}>PEDIDO RECIBIDO · PENDIENTE DE REVISIÓN</p><h2>Pedido {order.id.slice(0, 8)}</h2><p>Total: <strong>{money.format(order.total)}</strong></p>{order.paymentMethod === "breb_transfer" ? <><p>Transfiere el total exacto usando una de estas llaves Bre-B:</p><div className={styles.paymentKeyList}>{["302 216 4230", "@3022164230", "300 908 5228", "@3009085228", "@NAK019", "@JQM354"].map((key) => <div className={styles.paymentKey} key={key}><strong>{key}</strong></div>)}</div><p className={styles.paymentNote}>Antes de confirmar el envío, revisa que el titular o receptor indicado por tu banco sea Jesús Gámez o Alison Matute.</p><p>El inventario sigue disponible hasta que el administrador confirme el pago.</p>{orderMessage && <p role="status">{orderMessage}</p>}<button className={styles.primary} type="button" onClick={reportTransfer} disabled={busy || transferReported}>{transferReported ? "Pago reportado" : busy ? "Enviando aviso…" : "Ya realicé el pago"}</button></> : <p>Tu pedido contraentrega quedó enviado para revisión. El inventario se actualiza cuando el equipo confirme el pago al recibirlo.</p>}<button className={styles.cancelOrder} type="button" onClick={cancelOrder} disabled={busy}>Cancelar la compra</button><p className={styles.checkoutNote}>El equipo revisará tu pedido. Consulta las actualizaciones en Notificaciones.</p><Link href="/notificaciones">Ver mis notificaciones →</Link></section> : <form className={styles.checkoutBox} action={placeOrder}>
         <p className={styles.eyebrow}>ENTREGA Y PAGO</p><h2>Completa tu pedido</h2>
-        <label>Nombre completo<input name="customerName" required minLength={2} maxLength={120} autoComplete="name" /></label>
-        <label>Teléfono de contacto<input name="customerPhone" required minLength={7} maxLength={30} autoComplete="tel" /></label>
-        <label>Dirección de entrega<input name="address" required minLength={5} maxLength={500} autoComplete="street-address" /></label>
-        <label>Zona de entrega<select name="zoneId" required defaultValue=""><option value="" disabled>{zones.length ? "Selecciona tu zona" : "Zonas aún no configuradas"}</option>{zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name} · {money.format(zone.fee)}</option>)}</select></label>
+        {authStatus === "signed-out" && <p className={styles.checkoutError} role="alert">Debes iniciar sesión para realizar una compra. <Link href="/auth">Iniciar sesión</Link></p>}
+        <label>Nombre completo<input name="customerName" value={customerName} onChange={(event) => setCustomerName(event.target.value)} required minLength={2} maxLength={120} autoComplete="name" disabled={authStatus !== "signed-in"} /></label>
+        <label>Teléfono de contacto<input name="customerPhone" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} required minLength={7} maxLength={30} autoComplete="tel" disabled={authStatus !== "signed-in"} /></label>
+        <label>Dirección de entrega<input name="address" value={address} onChange={(event) => setAddress(event.target.value)} required minLength={5} maxLength={500} autoComplete="street-address" disabled={authStatus !== "signed-in"} /></label>
+        <label>Zona de entrega<select name="zoneId" required defaultValue=""><option value="" disabled>{zones.length ? "Selecciona tu zona" : "Zonas aún no configuradas"}</option>{zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name} · {money.format(zone.fee)}</option>)}</select><small>Elige la zona en cada compra para confirmar la tarifa vigente de domicilio.</small></label>
         <fieldset><legend>Forma de pago</legend><label><input type="radio" name="payment" checked={paymentMethod === "cash_on_delivery"} onChange={() => setPaymentMethod("cash_on_delivery")} /> Contraentrega</label><label><input type="radio" name="payment" checked={paymentMethod === "breb_transfer"} onChange={() => setPaymentMethod("breb_transfer")} /> Transferencia manual por Bre-B</label></fieldset>
         {paymentMethod === "breb_transfer" ? <p className={styles.checkoutNote}>La transferencia queda pendiente de verificación. Te mostraremos las llaves Bre-B al registrar el pedido. PSE todavía no está disponible.</p> : <p className={styles.checkoutNote}>El domicilio se suma según la zona seleccionada y se paga al recibir.</p>}
         {message && <p className={styles.checkoutError} role="alert">{message}{message.includes("Inicia sesión") ? <> <Link href="/auth">Iniciar sesión</Link></> : null}</p>}
-        <button className={styles.primary} type="submit" disabled={busy || !zones.length}>{busy ? "Registrando pedido…" : "Confirmar pedido"}</button>
+        <button className={styles.primary} type="submit" disabled={busy || !zones.length || authStatus !== "signed-in"}>{authStatus === "loading" ? "Cargando tus datos…" : busy ? "Registrando pedido…" : "Confirmar pedido"}</button>
       </form>}
     </>}
   </main>;
