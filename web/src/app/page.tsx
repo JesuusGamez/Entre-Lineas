@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { PapeleriaPage } from "@/features/catalog/PapeleriaPage";
-import { loadActiveHomeCategories, type HomeCategory } from "@/features/catalog/actions";
+import { loadActiveHomeCategories, loadAvailableCategories, loadHomeSlides, type HomeCategory, type HomeSlide, type MenuCategory } from "@/features/catalog/actions";
 import { useShopState } from "@/features/shop/ShopStateProvider";
 import { NotificationBell } from "@/features/shop/NotificationBell";
 import styles from "./page.module.css";
@@ -24,15 +24,14 @@ const categories = [
 ];
 const services = ["Impresión", "Fotocopias", "Escaneo", "Impresión de imágenes y fotografías", "Stickers personalizados"];
 
-function CategoryIcon({ kind }: { kind: number }) {
-  const p = [
-    <><path d="M3 9 9 3h8l5 6-10 12L3 9Z"/><path d="m3 9 9 1 10-1M9 3l3 7 5-7m-5 7v12"/></>,
-    <><path d="m8 5 4-2 4 2 5 5-3 4-3-2v10H9V12l-3 2-3-4 5-5Z"/><path d="m8 5 2 6h6l2-6"/></>,
-    <><path d="M4 10h16v11H4zM3 7h18v4H3zM12 7v14"/><path d="M12 7H8c-5 0-4-6 0-6 3 0 4 6 4 6Zm0 0h4c5 0 4-6 0-6-3 0-4 6-4 6Z"/></>,
-    <><circle cx="8" cy="10" r="6"/><circle cx="17" cy="8" r="6"/><path d="m7 16-2 5 3 1m10-8 2 5-3 1M12 20v3m-4 0h8"/></>,
-    <><path d="M4 4h14v18H4zM8 2h13v18M7 9h8M7 13h8M7 17h6"/></>,
-    <><path d="m3 21 1-4L17 4l4 4L8 21H3Z"/><path d="m14 7 4 4M3 3v5m-2-2h5M19 15v6m-3-3h6"/></>,
-  ][kind];
+function CategoryIcon({ kind }: { kind: string }) {
+  const p = kind === "diamond" ? <><path d="M3 9 9 3h8l5 6-10 12L3 9Z"/><path d="m3 9 9 1 10-1M9 3l3 7 5-7m-5 7v12"/></>
+    : kind === "shirt" ? <><path d="m8 5 4-2 4 2 5 5-3 4-3-2v10H9V12l-3 2-3-4 5-5Z"/><path d="m8 5 2 6h6l2-6"/></>
+      : kind === "gift" ? <><path d="M4 10h16v11H4zM3 7h18v4H3zM12 7v14"/><path d="M12 7H8c-5 0-4-6 0-6 3 0 4 6 4 6Zm0 0h4c5 0 4-6 0-6-3 0-4 6-4 6Z"/></>
+        : kind === "balloons" ? <><circle cx="8" cy="10" r="6"/><circle cx="17" cy="8" r="6"/><path d="m7 16-2 5 3 1m10-8 2 5-3 1M12 20v3m-4 0h8"/></>
+          : kind === "book" ? <><path d="M4 4h14v18H4zM8 2h13v18M7 9h8M7 13h8M7 17h6"/></>
+            : kind === "craft" ? <><path d="m3 21 1-4L17 4l4 4L8 21H3Z"/><path d="m14 7 4 4M3 3v5m-2-2h5M19 15v6m-3-3h6"/></>
+              : <><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></>;
   return <svg viewBox="0 0 24 24" aria-hidden="true">{p}</svg>;
 }
 
@@ -75,17 +74,29 @@ export default function Home() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
   const [activeHomeCategories, setActiveHomeCategories] = useState<HomeCategory[] | null>(null);
+  const [availableCategories, setAvailableCategories] = useState<MenuCategory[]>([]);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [slidesState, setSlidesState] = useState<HomeSlide[]>(slides.map((slide, index) => ({ id: `fallback-${index}`, title: slide.title, image_url: slide.image, sort_order: index })));
+  const [offersOnly, setOffersOnly] = useState(false);
+  const [selectedCategoryName, setSelectedCategoryName] = useState("Papelería");
   const { cartCount, favorites } = useShopState();
   useEffect(() => {
-    const timer = window.setInterval(() => setActiveSlide((slide) => (slide + 1) % slides.length), 10000);
+    const timer = window.setInterval(() => setActiveSlide((slide) => (slide + 1) % Math.max(1, slidesState.length)), 10000);
     return () => window.clearInterval(timer);
+  }, [slidesState.length]);
+  useEffect(() => {
+    loadActiveHomeCategories().then(setActiveHomeCategories);
+    loadAvailableCategories().then(setAvailableCategories);
+    loadHomeSlides().then((items) => { if (items.length) { setSlidesState(items); setActiveSlide(0); } });
   }, []);
-  useEffect(() => { loadActiveHomeCategories().then(setActiveHomeCategories); }, []);
-  const changeSlide = (step: number) => setActiveSlide((slide) => (slide + step + slides.length) % slides.length);
+  const changeSlide = (step: number) => setActiveSlide((slide) => (slide + step + slidesState.length) % slidesState.length);
   const submitSearch = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setActiveSearch(searchQuery.trim());
     setSelectedCategory("");
+    setOffersOnly(false);
+    setSelectedCategoryName("Resultados de búsqueda");
+    setMenuOpen(false);
     setShowPaper(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -102,22 +113,29 @@ export default function Home() {
         <div className={styles.actions} aria-label="Accesos"><NotificationBell className={styles.iconLink}/><Link className={styles.iconLink} aria-label="Favoritos" href="/favoritos"><svg viewBox="0 0 24 24"><path d="M12 21 4 13C-1 7 7 1 12 7c5-6 13 0 8 6l-8 8Z"/></svg>{favorites.length > 0 && <i>{favorites.length}</i>}</Link><Link className={styles.iconLink} aria-label="Carrito" href="/carrito"><svg viewBox="0 0 24 24"><path d="M2 3h3l3 14h12l3-10H6M10 21h.1M19 21h.1"/></svg><i>{cartCount}</i></Link><Link className={styles.actionLink} aria-label="Mi cuenta" href="/auth"><svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M3 22v-3a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v3Z"/></svg></Link></div>
       </header>
       <nav className={styles.nav} aria-label="Navegación principal">
-        {[['Inicio','home','#inicio'],['Categorías','grid','#categorias'],['Servicios','tag','#servicios'],['Ofertas','star','#ofertas'],['Novedades','gift','#novedades'],['Sobre nosotros','info','#nosotros']].map(([label, icon, href], index) => <a key={label} className={index === 0 ? styles.selected : ""} href={href} onClick={(event) => { if (showPaper) { event.preventDefault(); setShowPaper(false); window.setTimeout(() => { window.location.hash = href; }, 0); } else if (index === 0) setShowPaper(false); }}><LineIcon kind={icon}/><span>{label}{index === 1 ? "⌄" : ""}</span></a>)}
+        <a className={!showPaper ? styles.selected : ""} href="#inicio" onClick={(event) => { if (showPaper) { event.preventDefault(); setShowPaper(false); setOffersOnly(false); setSelectedCategory(""); } }}><LineIcon kind="home"/><span>Inicio</span></a>
+        <div className={styles.navMenu}>
+          <button className={showPaper && !offersOnly && selectedCategory ? styles.navCategorySelected : ""} type="button" aria-expanded={menuOpen} aria-haspopup="true" onClick={() => setMenuOpen((open) => !open)}><LineIcon kind="grid"/><span>Categorías⌄</span></button>
+          {menuOpen && <div className={styles.categoryDropdown} role="menu"><strong>Explora categorías</strong>{availableCategories.map((category) => <button role="menuitem" type="button" key={category.slug} onClick={() => { setSelectedCategory(category.slug); setSelectedCategoryName(category.name); setActiveSearch(""); setOffersOnly(false); setShowPaper(true); setMenuOpen(false); }}>{category.name}<span>→</span></button>)}{availableCategories.length === 0 && <small>Cargando categorías disponibles…</small>}</div>}
+        </div>
+        <a href="#servicios" onClick={(event) => { if (showPaper) { event.preventDefault(); setShowPaper(false); } }}><LineIcon kind="tag"/><span>Servicios</span></a>
+        <a className={offersOnly ? styles.selected : ""} href="#ofertas" onClick={(event) => { event.preventDefault(); setSelectedCategory(""); setSelectedCategoryName("Ofertas"); setActiveSearch(""); setOffersOnly(true); setMenuOpen(false); setShowPaper(true); }}><LineIcon kind="star"/><span>Ofertas</span></a>
+        <a href="#nosotros" onClick={(event) => { if (showPaper) { event.preventDefault(); setShowPaper(false); window.setTimeout(() => { window.location.hash = "#nosotros"; }, 0); } }}><LineIcon kind="info"/><span>Sobre nosotros</span></a>
       </nav>
 
       {categoryNotice && <div className={styles.categoryNotice} role="status">{categoryNotice}<button type="button" aria-label="Cerrar aviso" onClick={() => setCategoryNotice("")}>×</button></div>}
-      {showPaper ? <PapeleriaPage initialSearchQuery={activeSearch} initialCategorySlug={selectedCategory} categoryTitle={categories.find((category) => category.slug === selectedCategory)?.label ?? "Papelería"} onBack={() => { setShowPaper(false); setSelectedCategory(""); setActiveSearch(""); window.scrollTo({ top: 0, behavior: "smooth" }); }} /> : <>
+      {showPaper ? <PapeleriaPage initialSearchQuery={activeSearch} initialCategorySlug={selectedCategory} initialOnlyOffers={offersOnly} categoryTitle={selectedCategoryName} onBack={() => { setShowPaper(false); setSelectedCategory(""); setActiveSearch(""); setOffersOnly(false); setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} /> : <>
       <section className={styles.hero} id="inicio" aria-label="Destacados">
-        {slides.map((slide, index) => <div key={slide.image} className={`${styles.slide} ${index === activeSlide ? styles.active : ""}`} style={{ backgroundImage: `linear-gradient(90deg,#100f0d 0%,#100f0de8 39%,#100f0d18 75%),url('${slide.image}')` }} aria-hidden={index !== activeSlide} />)}
+        {slidesState.map((slide, index) => <div key={slide.id} className={`${styles.slide} ${index === activeSlide ? styles.active : ""}`} style={{ backgroundImage: `linear-gradient(90deg,#100f0d 0%,#100f0de8 39%,#100f0d18 75%),url('${slide.image_url}')` }} aria-hidden={index !== activeSlide} />)}
         <div className={styles.heroArc} />
-        <div className={styles.heroCopy}><Image src="/images/aje-mark.png" alt="" width={135} height={84} className={styles.heroMark}/><h1>ENTRE LÍNEAS</h1><p className={styles.concept}>CONCEPT STORE</p><p className={styles.heroDesc}>{slides[activeSlide].title}</p><a className={styles.goldButton} href="#categorias">Explorar categorías <span>›</span></a></div>
+        <div className={styles.heroCopy}><Image src="/images/aje-mark.png" alt="" width={135} height={84} className={styles.heroMark}/><h1>ENTRE LÍNEAS</h1><p className={styles.concept}>CONCEPT STORE</p><p className={styles.heroDesc}>{slidesState[activeSlide]?.title}</p><a className={styles.goldButton} href="#categorias">Explorar categorías <span>›</span></a></div>
         <button className={`${styles.arrow} ${styles.prev}`} type="button" aria-label="Imagen anterior" onClick={() => changeSlide(-1)}>‹</button><button className={`${styles.arrow} ${styles.next}`} type="button" aria-label="Imagen siguiente" onClick={() => changeSlide(1)}>›</button>
-        <div className={styles.dots}>{slides.map((slide, index) => <button type="button" key={slide.image} aria-label={`Mostrar imagen ${index + 1}`} aria-current={activeSlide === index} className={activeSlide === index ? styles.dotActive : ""} onClick={() => setActiveSlide(index)} />)}</div>
+        <div className={styles.dots}>{slidesState.map((slide, index) => <button type="button" key={slide.id} aria-label={`Mostrar imagen ${index + 1}`} aria-current={activeSlide === index} className={activeSlide === index ? styles.dotActive : ""} onClick={() => setActiveSlide(index)} />)}</div>
       </section>
 
       <section className={styles.section} id="categorias"><div className={styles.sectionHead}><h2>Explora nuestras categorías</h2><a href="#categorias">Ver todas <span>→</span></a></div>
-        <div className={styles.categories}>{(activeHomeCategories ?? categories.map((category) => ({ slug: category.slug, name: category.label, is_active: !category.soon, image_url: null }))).map((category, index) => { const isSoon = !category.is_active; const fallbackImage = categories.find((known) => known.slug === category.slug)?.image ?? "category-stationery-clean.jpg"; const image = category.image_url ? `url('${category.image_url}')` : `url('/images/${fallbackImage}')`; return <a className={styles.category} key={category.slug} href="#categorias" onClick={(event) => { event.preventDefault(); if (isSoon) { setCategoryNotice(`${category.name} estará disponible próximamente.`); return; } setCategoryNotice(""); setSelectedCategory(category.slug); setActiveSearch(""); setShowPaper(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} style={{ backgroundImage: `linear-gradient(0deg,#090807 0%,#090807b8 26%,transparent 82%),${image}` }}>
-          <span className={styles.categoryIcon}><CategoryIcon kind={index % 6} /></span><span className={styles.categoryCopy}>{isSoon && <small>Próximamente</small>}<strong>{category.name}</strong></span><span className={styles.chevron} aria-hidden="true">›</span>
+        <div className={styles.categories}>{(activeHomeCategories ?? categories.map((category) => ({ slug: category.slug, name: category.label, is_active: !category.soon, image_url: null, icon_key: category.slug === "papeleria" ? "book" : "generic" }))).map((category) => { const isSoon = !category.is_active; const fallbackImage = categories.find((known) => known.slug === category.slug)?.image ?? "category-stationery-clean.jpg"; const image = category.image_url ? `url('${category.image_url}')` : `url('/images/${fallbackImage}')`; return <a className={styles.category} key={category.slug} href="#categorias" onClick={(event) => { event.preventDefault(); if (isSoon) { setCategoryNotice(`${category.name} estará disponible próximamente.`); return; } setCategoryNotice(""); setSelectedCategory(category.slug); setSelectedCategoryName(category.name); setOffersOnly(false); setActiveSearch(""); setShowPaper(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} style={{ backgroundImage: `linear-gradient(0deg,#090807 0%,#090807b8 26%,transparent 82%),${image}` }}>
+          <span className={styles.categoryIcon}><CategoryIcon kind={category.icon_key} /></span><span className={styles.categoryCopy}>{isSoon && <small>Próximamente</small>}<strong>{category.name}</strong></span><span className={styles.chevron} aria-hidden="true">›</span>
         </a>; })}</div>
       </section>
       <section className={`${styles.section} ${styles.serviceSection}`} id="servicios"><div className={styles.sectionHead}><h2>Nuestros servicios</h2><a href="#servicios">Ver todos los servicios <span>→</span></a></div><div className={styles.services}>{services.map((service, index) => <article className={styles.service} key={service}><ServiceIcon kind={index}/><strong>{service}</strong></article>)}</div></section>
@@ -132,7 +150,7 @@ export default function Home() {
         </div>
         <span>© 2026 Entre Líneas</span>
       </footer>
-      <div id="proximamente"/><div id="ofertas"/><div id="novedades"/>
+      <div id="proximamente"/>
       </>}
     </main>
   );

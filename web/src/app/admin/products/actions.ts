@@ -182,7 +182,9 @@ export async function createCategoryAction(_state: AdminActionState, formData: F
     const { error: uploadError } = await supabase.storage.from("product-images").upload(imagePath, imageEntry, { contentType: imageEntry.type });
     if (uploadError) return failure("No se pudo subir la imagen de la categoría.");
   }
-  const { error } = await supabase.from("categories").insert({ parent_id: parentId || null, name, slug, description, image_path: imagePath, is_active: formData.get("availability") !== "coming_soon", show_on_home: !parentId && formData.get("show_on_home") === "on" });
+  const iconKey = String(formData.get("icon_key") ?? "generic");
+  if (!["diamond", "shirt", "gift", "balloons", "book", "craft", "generic"].includes(iconKey)) return failure("Selecciona un ícono válido.");
+  const { error } = await supabase.from("categories").insert({ parent_id: parentId || null, name, slug, description, image_path: imagePath, icon_key: parentId ? "generic" : iconKey, is_active: formData.get("availability") !== "coming_soon", show_on_home: !parentId && formData.get("show_on_home") === "on" });
   if (error?.code === "23505") return failure("Ya existe una categoría con ese nombre o identificador.");
   if (error) { if (imagePath) await supabase.storage.from("product-images").remove([imagePath]); return failure("No se pudo guardar la categoría."); }
   updateTag("catalog");
@@ -197,7 +199,9 @@ export async function updateCategoryAction(_state: AdminActionState, formData: F
   const id = String(formData.get("category_id") ?? "");
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
+  const iconKey = String(formData.get("icon_key") ?? "generic");
   if (!id || name.length < 2 || name.length > 80 || description.length > 300) return failure("Revisa el nombre y la descripción de la categoría.");
+  if (!["diamond", "shirt", "gift", "balloons", "book", "craft", "generic"].includes(iconKey)) return failure("Selecciona un ícono válido.");
   const imageEntry = formData.get("image_file");
   let newImagePath: string | null = null;
   if (imageEntry instanceof File && imageEntry.size > 0) {
@@ -209,7 +213,7 @@ export async function updateCategoryAction(_state: AdminActionState, formData: F
     if (uploadError) return failure("No se pudo subir la imagen de la categoría.");
   }
   const { data: oldCategory } = await supabase.from("categories").select("image_path").eq("id", id).maybeSingle();
-  const updates: Record<string, string | boolean> = { name, slug: slugify(name), description, is_active: formData.get("is_active") === "on", show_on_home: formData.get("show_on_home") === "on", updated_at: new Date().toISOString() };
+  const updates: Record<string, string | boolean> = { name, slug: slugify(name), description, icon_key: iconKey, is_active: formData.get("is_active") === "on", show_on_home: formData.get("show_on_home") === "on", updated_at: new Date().toISOString() };
   if (newImagePath) updates.image_path = newImagePath;
   const { error } = await supabase.from("categories").update(updates).eq("id", id);
   if (error?.code === "23505") return failure("Ya existe una categoría con ese nombre.");

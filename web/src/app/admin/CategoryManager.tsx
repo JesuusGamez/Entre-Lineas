@@ -5,7 +5,7 @@ import { createCategoryAction, deleteCategoryAction, updateCategoryAction, type 
 import styles from "./products/admin.module.css";
 
 const initial: AdminActionState = { message: "", success: false };
-type Parent = { id: string; name: string; depth: number; parentId: string | null; isActive: boolean; discountPercent: number; description: string; isCore: boolean; showOnHome: boolean; imageUrl: string | null };
+type Parent = { id: string; name: string; depth: number; parentId: string | null; isActive: boolean; discountPercent: number; description: string; isCore: boolean; showOnHome: boolean; imageUrl: string | null; iconKey: string };
 
 function CategorySettings({ category }: { category: Parent }) {
   const [state, action, pending] = useActionState(updateCategoryAction, initial);
@@ -15,6 +15,7 @@ function CategorySettings({ category }: { category: Parent }) {
     <label>Nombre<input name="name" defaultValue={category.name} required minLength={2} maxLength={80}/></label>
     <label>Descripción<input name="description" defaultValue={category.description} maxLength={300}/></label>
     <label>Imagen<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"/><small>{category.imageUrl ? "Sube otra imagen para reemplazar la actual." : "JPG, PNG o WebP · máximo 4 MB"}</small></label>
+    {category.depth === 0 && <label>Ícono<select name="icon_key" defaultValue={category.iconKey}><option value="diamond">Diamante · joyería</option><option value="shirt">Camisa · moda</option><option value="gift">Regalo</option><option value="balloons">Globos · eventos</option><option value="book">Libro · papelería</option><option value="craft">Manualidades</option><option value="generic">Círculo · general</option></select></label>}
     <label className={styles.inlineCategoryCheck}><input type="checkbox" name="is_active" defaultChecked={category.isActive}/>{category.isActive ? "Visible / activa" : "Próximamente"}</label>
     {category.depth === 0 && <label className={styles.inlineCategoryCheck}><input type="checkbox" name="show_on_home" defaultChecked={category.showOnHome}/>Mostrar en inicio</label>}
     <button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar"}</button>
@@ -31,6 +32,7 @@ export function CategoryManager({ parents }: { parents: Parent[] }) {
     <label>Nombre<input name="name" minLength={2} maxLength={80} required placeholder="Ej. Cuadernos cuadriculados" /></label>
     <label>Tipo<select name="parent_id" defaultValue=""><option value="">Categoría principal</option>{parents.filter((parent) => parent.depth === 0).map((parent) => <option key={parent.id} value={parent.id}>Subcategoría de {parent.name}</option>)}</select></label>
     <label>Disponibilidad<select name="availability" defaultValue="coming_soon"><option value="coming_soon">Próximamente</option><option value="active">Disponible</option></select></label>
+    <label>Ícono<select name="icon_key" defaultValue="generic"><option value="diamond">Diamante · joyería</option><option value="shirt">Camisa · moda</option><option value="gift">Regalo</option><option value="balloons">Globos · eventos</option><option value="book">Libro · papelería</option><option value="craft">Manualidades</option><option value="generic">Círculo · general</option></select></label>
     <label>Imagen de categoría<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"/><small>Opcional · JPG, PNG o WebP · máximo 4 MB.</small></label>
     <label className={styles.inlineCategoryCheck}><input type="checkbox" name="show_on_home"/>Mostrar en inicio</label>
     <label className={styles.wide}>Descripción<input name="description" maxLength={300} placeholder="Descripción breve para organizar el catálogo" /></label>
