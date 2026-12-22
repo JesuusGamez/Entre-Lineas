@@ -21,6 +21,31 @@ function slugify(value: string) {
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+function parseDesigns(formData: FormData) {
+  const raw = String(formData.get("designs") ?? "");
+  return raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
+    const [name, stockText] = line.split("|").map((part) => part.trim());
+    return { name: name ?? "", stock: Number(stockText) };
+  });
+}
+
+async function uploadDesignImages(supabase: NonNullable<Awaited<ReturnType<typeof authorizedAdmin>>>, formData: FormData) {
+  const files = formData.getAll("design_images").filter((value): value is File => value instanceof File && value.size > 0);
+  const paths: string[] = [];
+  for (const file of files) {
+    const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as Record<string, string>)[file.type];
+    if (!extension || file.size > 4 * 1024 * 1024) {
+      if (paths.length) await supabase.storage.from("product-images").remove(paths);
+      return { paths: [], error: "Cada diseño debe usar JPG, PNG o WebP y pesar máximo 4 MB." };
+    }
+    const path = `designs/${crypto.randomUUID()}.${extension}`;
+    const { error } = await supabase.storage.from("product-images").upload(path, file, { contentType: file.type });
+    if (error) { if (paths.length) await supabase.storage.from("product-images").remove(paths); return { paths: [], error: "No se pudieron subir las fotos de los diseños." }; }
+    paths.push(path);
+  }
+  return { paths, error: "" };
+}
+
 export async function createProductAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
   const supabase = await authorizedAdmin();
   if (!supabase) return failure("Inicia sesión con una cuenta administradora para guardar productos.");
@@ -33,6 +58,7 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   const discountPercent = Number(formData.get("discount_percent") ?? 0);
   const stock = Number(formData.get("stock"));
   const variantLabel = String(formData.get("variant_label") ?? "").trim();
+  const designs = parseDesigns(formData);
   const isActive = formData.get("is_active") === "on";
   const customizationEnabled = formData.get("customization_enabled") === "on";
   const customizationFields = String(formData.get("customization_fields") ?? "").split(/\r?\n/).map((field) => field.trim()).filter(Boolean);
@@ -46,6 +72,7 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) return failure("El descuento debe estar entre 0 y 100%.");
   if (!Number.isInteger(stock) || stock < 0) return failure("La cantidad disponible debe ser un número entero igual o mayor que cero.");
   if (description.length > 1000 || variantLabel.length > 100) return failure("La descripción o presentación supera el límite permitido.");
+  if (designs.length > 20 || designs.some((design) => !design.name || design.name.length > 100 || !Number.isInteger(design.stock) || design.stock < 0) || new Set(designs.map((design) => design.name.toLocaleLowerCase("es"))).size !== designs.length) return failure("Revisa los diseños: escribe uno por línea como “Azul | 5”, con nombre único e inventario entero.");
   if (customizationFields.length > 8 || customizationFields.some((field) => field.length > 60)) return failure("Usa hasta ocho preguntas de personalización, de máximo 60 caracteres cada una.");
   if (!customizationEnabled && (customizationFields.length || customizationImageRequired)) return failure("Activa la personalización antes de configurar sus requisitos.");
 
@@ -116,6 +143,14 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
     return failure("Supabase no confirmó el registro del producto. Inténtalo de nuevo.");
   }
 
+  if (designs.length) {
+    const uploaded = await uploadDesignImages(supabase, formData);
+    if (uploaded.error) { await supabase.from("products").delete().eq("id", insertedProduct.id); return failure(uploaded.error); }
+    const { error: variantError } = await supabase.from("product_variants").insert(designs.map((design, index) => ({ product_id: insertedProduct.id, name: design.name, stock: design.stock, image_path: uploaded.paths[index] ?? null, sort_order: index })));
+    if (variantError) { await supabase.storage.from("product-images").remove(uploaded.paths); await supabase.from("products").delete().eq("id", insertedProduct.id); return failure("No se pudieron guardar los diseños. Comprueba que la migración de variantes esté aplicada."); }
+    await supabase.from("products").update({ stock: designs.reduce((sum, design) => sum + design.stock, 0) }).eq("id", insertedProduct.id);
+  }
+
   updateTag("catalog");
   revalidatePath("/admin/products");
   revalidatePath("/");
@@ -128,6 +163,7 @@ export async function createCategoryAction(_state: AdminActionState, formData: F
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   const parentId = String(formData.get("parent_id") ?? "").trim();
+  const imageEntry = formData.get("image_file");
   if (name.length < 2 || name.length > 80) return failure("El nombre debe tener entre 2 y 80 caracteres.");
   const { data: parent } = parentId ? await supabase.from("categories").select("id,parent_id").eq("id", parentId).maybeSingle() : { data: null };
   if (parentId && !parent) return failure("La categoría principal no existe.");
@@ -137,9 +173,18 @@ export async function createCategoryAction(_state: AdminActionState, formData: F
   }
   const slug = slugify(name);
   if (!slug) return failure("Escribe un nombre de categoría válido.");
-  const { error } = await supabase.from("categories").insert({ parent_id: parentId || null, name, slug, description, is_active: formData.get("availability") !== "coming_soon", show_on_home: !parentId && formData.get("show_on_home") === "on" });
+  let imagePath: string | null = null;
+  if (imageEntry instanceof File && imageEntry.size > 0) {
+    const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as Record<string, string>)[imageEntry.type];
+    if (!extension) return failure("La imagen debe ser JPG, PNG o WebP.");
+    if (imageEntry.size > 4 * 1024 * 1024) return failure("La imagen no puede superar los 4 MB.");
+    imagePath = `categories/${crypto.randomUUID()}.${extension}`;
+    const { error: uploadError } = await supabase.storage.from("product-images").upload(imagePath, imageEntry, { contentType: imageEntry.type });
+    if (uploadError) return failure("No se pudo subir la imagen de la categoría.");
+  }
+  const { error } = await supabase.from("categories").insert({ parent_id: parentId || null, name, slug, description, image_path: imagePath, is_active: formData.get("availability") !== "coming_soon", show_on_home: !parentId && formData.get("show_on_home") === "on" });
   if (error?.code === "23505") return failure("Ya existe una categoría con ese nombre o identificador.");
-  if (error) return failure("No se pudo guardar la categoría.");
+  if (error) { if (imagePath) await supabase.storage.from("product-images").remove([imagePath]); return failure("No se pudo guardar la categoría."); }
   updateTag("catalog");
   updateTag("home-categories");
   revalidatePath("/");
@@ -153,9 +198,23 @@ export async function updateCategoryAction(_state: AdminActionState, formData: F
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   if (!id || name.length < 2 || name.length > 80 || description.length > 300) return failure("Revisa el nombre y la descripción de la categoría.");
-  const { error } = await supabase.from("categories").update({ name, slug: slugify(name), description, is_active: formData.get("is_active") === "on", show_on_home: formData.get("show_on_home") === "on", updated_at: new Date().toISOString() }).eq("id", id);
+  const imageEntry = formData.get("image_file");
+  let newImagePath: string | null = null;
+  if (imageEntry instanceof File && imageEntry.size > 0) {
+    const extension = ({ "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" } as Record<string, string>)[imageEntry.type];
+    if (!extension) return failure("La imagen debe ser JPG, PNG o WebP.");
+    if (imageEntry.size > 4 * 1024 * 1024) return failure("La imagen no puede superar los 4 MB.");
+    newImagePath = `categories/${crypto.randomUUID()}.${extension}`;
+    const { error: uploadError } = await supabase.storage.from("product-images").upload(newImagePath, imageEntry, { contentType: imageEntry.type });
+    if (uploadError) return failure("No se pudo subir la imagen de la categoría.");
+  }
+  const { data: oldCategory } = await supabase.from("categories").select("image_path").eq("id", id).maybeSingle();
+  const updates: Record<string, string | boolean> = { name, slug: slugify(name), description, is_active: formData.get("is_active") === "on", show_on_home: formData.get("show_on_home") === "on", updated_at: new Date().toISOString() };
+  if (newImagePath) updates.image_path = newImagePath;
+  const { error } = await supabase.from("categories").update(updates).eq("id", id);
   if (error?.code === "23505") return failure("Ya existe una categoría con ese nombre.");
-  if (error) return failure("No se pudieron guardar los cambios de la categoría.");
+  if (error) { if (newImagePath) await supabase.storage.from("product-images").remove([newImagePath]); return failure("No se pudieron guardar los cambios de la categoría."); }
+  if (newImagePath && oldCategory?.image_path) await supabase.storage.from("product-images").remove([oldCategory.image_path]);
   updateTag("catalog"); updateTag("home-categories"); revalidatePath("/"); revalidatePath("/admin");
   return { message: "Categoría actualizada.", success: true };
 }
@@ -165,13 +224,14 @@ export async function deleteCategoryAction(_state: AdminActionState, formData: F
   if (!supabase) return failure("Inicia sesión con una cuenta administradora.");
   const id = String(formData.get("category_id") ?? "");
   if (!id) return failure("No encontramos esa categoría.");
+  const { data: category } = await supabase.from("categories").select("image_path").eq("id", id).maybeSingle();
   const { error } = await supabase.rpc("admin_delete_category", { p_category_id: id });
   if (error) {
-    if (error.message.includes("core_category_protected")) return failure("Las seis categorías principales están protegidas y no se pueden eliminar.");
     if (error.message.includes("category_has_children")) return failure("Primero elimina o mueve sus subcategorías.");
     if (error.message.includes("category_has_products")) return failure("No se puede eliminar: todavía tiene productos asociados.");
     return failure("No se pudo eliminar la categoría.");
   }
+  if (category?.image_path) await supabase.storage.from("product-images").remove([category.image_path]);
   updateTag("catalog"); updateTag("home-categories"); revalidatePath("/"); revalidatePath("/admin");
   return { message: "Categoría eliminada.", success: true };
 }
@@ -241,6 +301,7 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   const variantLabel = String(formData.get("variant_label") ?? "").trim();
+  const designs = parseDesigns(formData);
   const categoryId = String(formData.get("category_id") ?? "");
   const price = Number(formData.get("price"));
   const discountPercent = formData.has("discount_percent") ? Number(formData.get("discount_percent")) : null;
@@ -252,6 +313,7 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   if (!productId || name.length < 2 || name.length > 120 || description.length > 1000 || variantLabel.length > 100 || !categoryId || !Number.isFinite(price) || price < 0) return failure("Revisa el nombre, categoría, descripción y precio del producto.");
   if (discountPercent !== null && (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100)) return failure("El descuento debe estar entre 0 y 100%.");
   if (!Number.isInteger(stock) || stock < 0) return failure("El inventario debe ser un número entero igual o mayor que cero.");
+  if (designs.length > 20 || designs.some((design) => !design.name || design.name.length > 100 || !Number.isInteger(design.stock) || design.stock < 0) || new Set(designs.map((design) => design.name.toLocaleLowerCase("es"))).size !== designs.length) return failure("Revisa los diseños: escribe uno por línea como “Azul | 5”, con nombre único e inventario entero.");
   if (customizationFields.length > 8 || customizationFields.some((field) => field.length > 60)) return failure("Usa hasta ocho preguntas de personalización, de máximo 60 caracteres cada una.");
   if (!["active", "draft", "archived"].includes(status)) return failure("Elige un estado válido.");
   const { data: category } = await supabase.from("categories").select("id,parent_id").eq("id", categoryId).eq("is_active", true).maybeSingle();
@@ -279,6 +341,25 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
     return failure(error.code === "23505" ? "Ya existe un producto con ese nombre y presentación." : "No se pudieron guardar los cambios.");
   }
   if (newImagePath && oldProduct?.image_path) await supabase.storage.from("product-images").remove([oldProduct.image_path]);
+  const { data: oldDesigns } = await supabase.from("product_variants").select("id,name,image_path").eq("product_id", productId);
+  const removed = (oldDesigns ?? []).filter((design) => !designs.some((next) => next.name.toLocaleLowerCase("es") === design.name.toLocaleLowerCase("es")));
+  if (removed.length) {
+    await supabase.from("product_variants").delete().in("id", removed.map((design) => design.id));
+    const oldPaths = removed.map((design) => design.image_path).filter((path): path is string => Boolean(path));
+    if (oldPaths.length) await supabase.storage.from("product-images").remove(oldPaths);
+  }
+  if (designs.length) {
+    const uploaded = await uploadDesignImages(supabase, formData);
+    if (uploaded.error) return failure(uploaded.error);
+    const rows = designs.map((design, index) => ({ product_id: productId, name: design.name, stock: design.stock, sort_order: index, ...(uploaded.paths[index] ? { image_path: uploaded.paths[index] } : {}) }));
+    const { error: variantsError } = await supabase.from("product_variants").upsert(rows, { onConflict: "product_id,name" });
+    if (variantsError) { await supabase.storage.from("product-images").remove(uploaded.paths); return failure("No se pudieron guardar los diseños del producto."); }
+    await supabase.from("products").update({ stock: designs.reduce((sum, design) => sum + design.stock, 0) }).eq("id", productId);
+  } else if (oldDesigns?.length) {
+    const oldPaths = oldDesigns.map((design) => design.image_path).filter((path): path is string => Boolean(path));
+    await supabase.from("product_variants").delete().eq("product_id", productId);
+    if (oldPaths.length) await supabase.storage.from("product-images").remove(oldPaths);
+  }
   updateTag("catalog"); revalidatePath("/admin/products"); revalidatePath("/");
   return { message: "Producto actualizado.", success: true };
 }

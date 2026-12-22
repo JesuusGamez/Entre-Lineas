@@ -19,6 +19,7 @@ export type CatalogProduct = {
   customizationEnabled: boolean;
   customizationFields: string[];
   customizationImageRequired: boolean;
+  designs: { id: string; name: string; stock: number; imageUrl: string | null }[];
 };
 
 export async function getCatalogProducts(): Promise<CatalogProduct[] | null> {
@@ -45,6 +46,13 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
 
   if (error) throw new Error(`No se pudo cargar el catálogo: ${error.message}`);
 
+  const productIds = (data ?? []).map((row) => row.id);
+  const { data: variants } = productIds.length ? await supabase.from("product_variants").select("id,product_id,name,stock,image_path,is_active,sort_order").in("product_id", productIds).eq("is_active", true).order("sort_order").order("name") : { data: [] };
+  const designsByProduct = new Map<string, { id: string; name: string; stock: number; imageUrl: string | null }[]>();
+  for (const variant of variants ?? []) {
+    designsByProduct.set(variant.product_id, [...(designsByProduct.get(variant.product_id) ?? []), { id: variant.id, name: variant.name, stock: Number(variant.stock), imageUrl: variant.image_path ? supabase.storage.from("product-images").getPublicUrl(variant.image_path).data.publicUrl : null }]);
+  }
+
   const rootIds = [...new Set((data ?? []).map((row) => (row.categories as unknown as { parent_id: string | null }).parent_id).filter((id): id is string => Boolean(id)))];
   const { data: rootRows } = rootIds.length ? await supabase.from("categories").select("id,slug,discount_percent,is_active").in("id", rootIds) : { data: [] };
   const roots = new Map((rootRows ?? []).map((root) => [root.id, root]));
@@ -68,7 +76,7 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
       originalPrice,
       discountPercent,
       currency: row.currency,
-      stock: row.stock,
+      stock: designsByProduct.get(row.id)?.length ? designsByProduct.get(row.id)!.reduce((sum, design) => sum + design.stock, 0) : row.stock,
       categoryName: category.name,
       categorySlug: category.slug,
       rootCategorySlug: category.parent_id ? roots.get(category.parent_id)?.slug ?? null : category.slug,
@@ -76,6 +84,7 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
       customizationEnabled: Boolean(row.customization_enabled),
       customizationFields: Array.isArray(row.customization_fields) ? row.customization_fields : [],
       customizationImageRequired: Boolean(row.customization_image_required),
+      designs: designsByProduct.get(row.id) ?? [],
     };
   }).filter((product) => {
     const category = productCategories.get(product.id);

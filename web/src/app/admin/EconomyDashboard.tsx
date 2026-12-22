@@ -3,7 +3,7 @@ import { PhysicalSaleForm } from "./PhysicalSaleForm";
 import styles from "./products/admin.module.css";
 
 type RevenueCategory = { name: string; total: number };
-type Product = { id: string; name: string; variant_label: string | null; price: number; stock: number };
+type Product = { id: string; name: string; variant_label: string | null; price: number; stock: number; designs: { id: string; name: string; stock: number }[] };
 const colors = ["#e8bb69", "#d18c58", "#9b7354", "#a7a58a", "#875d71", "#d9d0be", "#6f8979", "#b96e58"];
 const money = (amount: number) => `${Math.round(amount).toLocaleString("es-CO")} COP`;
 

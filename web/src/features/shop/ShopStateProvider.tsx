@@ -3,11 +3,11 @@
 import { createContext, ReactNode, useContext, useMemo, useSyncExternalStore } from "react";
 import type { CatalogProduct } from "@/features/catalog/data";
 
-export type CartLine = CatalogProduct & { quantity: number };
+export type CartLine = CatalogProduct & { quantity: number; cartKey: string; selectedDesignId: string | null };
 type ShopSnapshot = { cart: CartLine[]; favorites: CatalogProduct[] };
 type ShopState = ShopSnapshot & {
   cartCount: number;
-  addToCart: (product: CatalogProduct) => void;
+  addToCart: (product: CatalogProduct, designId?: string) => void;
   setQuantity: (id: string, quantity: number) => void;
   removeFromCart: (id: string) => void;
   clearCart: () => void;
@@ -34,7 +34,7 @@ function readList<T>(key: string): T[] {
 
 function getSnapshot(): ShopSnapshot {
   if (typeof window === "undefined") return emptySnapshot;
-  if (!snapshot) snapshot = { cart: readList<CartLine>(CART_KEY), favorites: readList<CatalogProduct>(FAVORITES_KEY) };
+  if (!snapshot) snapshot = { cart: readList<CartLine>(CART_KEY).map((line) => ({ ...line, cartKey: line.cartKey ?? line.id, selectedDesignId: line.selectedDesignId ?? null })), favorites: readList<CatalogProduct>(FAVORITES_KEY) };
   return snapshot;
 }
 
@@ -70,22 +70,26 @@ export function ShopStateProvider({ children }: { children: ReactNode }) {
   const value = useMemo<ShopState>(() => ({
     ...data,
     cartCount: data.cart.reduce((total, item) => total + item.quantity, 0),
-    addToCart(product) {
-      if (product.stock < 1) return;
+    addToCart(product, designId) {
+      const design = designId ? product.designs.find((item) => item.id === designId) : undefined;
+      const stock = design ? design.stock : product.designs.length ? 0 : product.stock;
+      if (stock < 1 || (product.designs.length > 0 && !design)) return;
+      const cartKey = `${product.id}:${design?.id ?? "standard"}`;
+      const line: CartLine = { ...product, stock, imageUrl: design?.imageUrl ?? product.imageUrl, variantLabel: design?.name ?? product.variantLabel, selectedDesignId: design?.id ?? null, cartKey, quantity: 1 };
       publish((current) => {
-        const existing = current.cart.find((item) => item.id === product.id);
+        const existing = current.cart.find((item) => item.cartKey === cartKey);
         const cart = existing
-          ? current.cart.map((item) => item.id === product.id ? { ...item, quantity: Math.min(item.quantity + 1, product.stock) } : item)
-          : [...current.cart, { ...product, quantity: 1 }];
+          ? current.cart.map((item) => item.cartKey === cartKey ? { ...item, quantity: Math.min(item.quantity + 1, stock) } : item)
+          : [...current.cart, line];
         return { ...current, cart };
       });
     },
     setQuantity(id, quantity) {
-      publish((current) => ({ ...current, cart: current.cart.map((item) => item.id === id
+      publish((current) => ({ ...current, cart: current.cart.map((item) => item.cartKey === id
         ? { ...item, quantity: Math.max(1, Math.min(item.stock, Math.floor(quantity) || 1)) }
         : item) }));
     },
-    removeFromCart(id) { publish((current) => ({ ...current, cart: current.cart.filter((item) => item.id !== id) })); },
+    removeFromCart(id) { publish((current) => ({ ...current, cart: current.cart.filter((item) => item.cartKey !== id) })); },
     clearCart() { publish((current) => ({ ...current, cart: [] })); },
     toggleFavorite(product) {
       publish((current) => ({ ...current, favorites: current.favorites.some((item) => item.id === product.id)

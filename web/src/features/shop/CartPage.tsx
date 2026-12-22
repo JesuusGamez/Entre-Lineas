@@ -53,7 +53,7 @@ export function CartPage() {
     if (!supabase || !user) { setBusy(false); setMessage("Inicia sesión para confirmar tu pedido."); return; }
     const referencePaths: Record<string, string> = {};
     for (const item of cart) {
-      const file = referenceFiles[item.id];
+      const file = referenceFiles[item.cartKey];
       if (!file) continue;
       const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
       const extension = extensions[file.type];
@@ -61,10 +61,10 @@ export function CartPage() {
       const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
       const { error } = await supabase.storage.from("order-references").upload(path, file, { contentType: file.type, upsert: false });
       if (error) { setBusy(false); setMessage("No se pudo subir una imagen de referencia. Vuelve a intentarlo."); return; }
-      referencePaths[item.id] = path;
+      referencePaths[item.cartKey] = path;
     }
     const result = await submitStoreOrder({
-      lines: cart.map((item) => ({ productId: item.id, quantity: item.quantity, customizationData: item.customizationEnabled ? (customizationData[item.id] ?? {}) : {}, referencePath: referencePaths[item.id] ?? "" })),
+      lines: cart.map((item) => ({ productId: item.id, variantId: item.selectedDesignId, quantity: item.quantity, customizationData: item.customizationEnabled ? (customizationData[item.cartKey] ?? {}) : {}, referencePath: referencePaths[item.cartKey] ?? "" })),
       zoneId: String(formData.get("zoneId") ?? ""),
       customerName: String(formData.get("customerName") ?? ""),
       customerPhone: String(formData.get("customerPhone") ?? ""),
@@ -98,13 +98,13 @@ export function CartPage() {
     <p className={styles.eyebrow}>ENTRE LÍNEAS · TU SELECCIÓN</p>
     <h1>Tu carrito</h1>
     {cart.length === 0 && !order ? cancelledMessage ? <section className={styles.empty}><span aria-hidden="true">✓</span><h2>Estado del pedido</h2><p>{cancelledMessage}</p><Link className={styles.primary} href="/#categorias">Volver a la tienda</Link></section> : <section className={styles.empty}><span aria-hidden="true">♧</span><h2>Tu carrito está vacío.</h2><p>Cuando agregues productos de papelería, aparecerán aquí.</p><Link className={styles.primary} href="/#categorias">Explorar la tienda</Link></section> : <>
-      <div className={styles.items}>{cart.map((item) => <article className={styles.item} key={item.id}>
+      <div className={styles.items}>{cart.map((item) => <article className={styles.item} key={item.cartKey}>
         <div className={styles.image}>{item.imageUrl ? <Image src={item.imageUrl} alt="" fill sizes="90px" unoptimized /> : <span>ENTRE LÍNEAS</span>}</div>
         <div className={styles.itemInfo}><small>{item.categoryName}</small><h2>{item.name}</h2><strong>{money.format(item.price)}</strong></div>
-        <label className={styles.quantity}>Cantidad<input aria-label={`Cantidad de ${item.name}`} type="number" min="1" max={item.stock} value={item.quantity} onChange={(event) => setQuantity(item.id, Number(event.target.value))} /></label>
+        {item.variantLabel && <small>{item.variantLabel}</small>}<label className={styles.quantity}>Cantidad<input aria-label={`Cantidad de ${item.name}`} type="number" min="1" max={item.stock} value={item.quantity} onChange={(event) => setQuantity(item.cartKey, Number(event.target.value))} /></label>
         <strong className={styles.subtotal}>{money.format(item.price * item.quantity)}</strong>
-        <button className={styles.remove} type="button" onClick={() => removeFromCart(item.id)} aria-label={`Quitar ${item.name} del carrito`}>Quitar</button>
-        {item.customizationEnabled && <section className={styles.customizationBox}><h3>Personaliza este producto</h3><p>Indica los detalles para que preparemos tu pedido tal como lo necesitas.</p>{item.customizationFields.map((field) => <label key={field}>{field}<input maxLength={200} required value={customizationData[item.id]?.[field] ?? ""} onChange={(event) => setCustomizationData((current) => ({ ...current, [item.id]: { ...current[item.id], [field]: event.target.value } }))}/></label>)}<label>Imagen o foto de referencia{item.customizationImageRequired && <span> · requerida</span>}<input type="file" accept="image/jpeg,image/png,image/webp" required={item.customizationImageRequired} onChange={(event) => setReferenceFiles((current) => ({ ...current, [item.id]: event.target.files?.[0] ?? null }))}/><small>JPG, PNG o WebP · máximo 5 MB.</small></label></section>}
+        <button className={styles.remove} type="button" onClick={() => removeFromCart(item.cartKey)} aria-label={`Quitar ${item.name} del carrito`}>Quitar</button>
+        {item.customizationEnabled && <section className={styles.customizationBox}><h3>Personaliza este producto</h3><p>Indica los detalles para que preparemos tu pedido tal como lo necesitas.</p>{item.customizationFields.map((field) => <label key={field}>{field}<input maxLength={200} required value={customizationData[item.cartKey]?.[field] ?? ""} onChange={(event) => setCustomizationData((current) => ({ ...current, [item.cartKey]: { ...current[item.cartKey], [field]: event.target.value } }))}/></label>)}<label>Imagen o foto de referencia{item.customizationImageRequired && <span> · requerida</span>}<input type="file" accept="image/jpeg,image/png,image/webp" required={item.customizationImageRequired} onChange={(event) => setReferenceFiles((current) => ({ ...current, [item.cartKey]: event.target.files?.[0] ?? null }))}/><small>JPG, PNG o WebP · máximo 5 MB.</small></label></section>}
       </article>)}</div>
       <section className={styles.summary}><p><span>Subtotal estimado</span><strong>{money.format(total)}</strong></p><small>El precio final y el inventario se vuelven a validar al confirmar.</small></section>
       {order ? <section className={styles.checkoutBox} aria-live="polite"><p className={styles.eyebrow}>PEDIDO RECIBIDO · PENDIENTE DE REVISIÓN</p><h2>Pedido {order.id.slice(0, 8)}</h2><p>Total: <strong>{money.format(order.total)}</strong></p>{order.paymentMethod === "breb_transfer" ? <><p>Transfiere el total exacto usando una de estas llaves Bre-B:</p><div className={styles.paymentKeyList}>{["302 216 4230", "@3022164230", "300 908 5228", "@3009085228", "@NAK019", "@JQM354"].map((key) => <div className={styles.paymentKey} key={key}><strong>{key}</strong></div>)}</div><p className={styles.paymentNote}>Antes de confirmar el envío, revisa que el titular o receptor indicado por tu banco sea Jesús Gámez o Alison Matute.</p><p>El inventario sigue disponible hasta que el administrador confirme el pago.</p>{orderMessage && <p role="status">{orderMessage}</p>}<button className={styles.primary} type="button" onClick={reportTransfer} disabled={busy || transferReported}>{transferReported ? "Pago reportado" : busy ? "Enviando aviso…" : "Ya realicé el pago"}</button></> : <p>Tu pedido contraentrega quedó enviado para revisión. El inventario se actualiza cuando el equipo confirme el pago al recibirlo.</p>}<button className={styles.cancelOrder} type="button" onClick={cancelOrder} disabled={busy}>Cancelar la compra</button><p className={styles.checkoutNote}>El equipo revisará tu pedido. Consulta las actualizaciones en Notificaciones.</p><Link href="/notificaciones">Ver mis notificaciones →</Link></section> : <form className={styles.checkoutBox} action={placeOrder}>

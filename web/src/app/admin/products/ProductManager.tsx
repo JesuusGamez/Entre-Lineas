@@ -14,6 +14,7 @@ export type AdminProduct = {
   stock: number; imagePath: string | null; imageUrl: string | null; status: string;
   categoryId: string; categoryName: string;
   customizationEnabled: boolean; customizationFields: string[]; customizationImageRequired: boolean;
+  designs: { name: string; stock: number }[];
 };
 const initialState: AdminActionState = { message: "", success: false };
 
@@ -31,6 +32,8 @@ function ProductEditor({ product, categories }: { product: AdminProduct; categor
       <label>Presentación<input name="variant_label" defaultValue={product.variantLabel} maxLength={100}/></label>
       <label>Precio original (COP)<input type="number" name="price" min="0" step="1" defaultValue={product.price} required/></label>
       <label>Inventario<input type="number" name="stock" min="0" step="1" defaultValue={product.stock} required/></label>
+      <label className={styles.fullField}>Diseños e inventario, uno por línea<textarea name="designs" defaultValue={product.designs.map((design) => `${design.name} | ${design.stock}`).join("\n")} rows={4} placeholder="Azul | 5\nFlores | 3"/><small>Opcional. Escribe Diseño | unidades. Si agregas fotos abajo, se asignan en el mismo orden a las primeras líneas.</small></label>
+      <label className={styles.fullField}>Fotos de diseños<input type="file" name="design_images" accept="image/jpeg,image/png,image/webp" multiple/><small>Opcional · JPG, PNG o WebP · máximo 4 MB cada una.</small></label>
       <label>Visibilidad<select name="status" defaultValue={product.status}><option value="active">Publicado</option><option value="draft">Borrador</option><option value="archived">Archivado</option></select></label>
       <label className={styles.fullField}>Descripción<textarea name="description" defaultValue={product.description} maxLength={1000} rows={3}/></label>
       <label><input type="checkbox" name="customization_enabled" defaultChecked={product.customizationEnabled}/> Permitir personalización del cliente</label>
@@ -65,6 +68,8 @@ export function ProductManager({ products, categories, loadError }: { products: 
         <label>Precio (COP)<input type="number" name="price" required min="0" step="100" placeholder="35000"/></label>
         <label>Unidades disponibles<input type="number" name="stock" required min="0" step="1" defaultValue="0"/></label>
         <label>Presentación o variante<input name="variant_label" maxLength={100} placeholder="Ej. Cuadriculado · 100 hojas"/><small>Opcional. Cada presentación usa su propio precio y stock.</small></label>
+        <label className={styles.wide}>Diseños e inventario, uno por línea<textarea name="designs" rows={4} placeholder="Azul | 5\nFlores | 3"/><small>Opcional. El cliente elige entre estos diseños. Cada uno descuenta su propio stock.</small></label>
+        <label className={styles.wide}>Fotos de los diseños<input type="file" name="design_images" accept="image/jpeg,image/png,image/webp" multiple/><small>Se asignan en orden a los primeros diseños de la lista. Máximo 4 MB por foto.</small></label>
         <label className={styles.wide}>Descripción<textarea name="description" maxLength={1000} rows={3} placeholder="Describe brevemente el producto"/></label>
         <label className={`${styles.checkLabel} ${styles.wide}`}><input type="checkbox" name="customization_enabled"/><span>Producto personalizable · el cliente podrá indicar detalles y adjuntar su referencia</span></label>
         <label className={styles.wide}>Datos que debe indicar el cliente, uno por línea<textarea name="customization_fields" maxLength={500} rows={3} placeholder="Talla\nIdea o texto que quiere estampar"/><small>Opcional · hasta 8 indicaciones. Ejemplos: talla, color, mensaje o tipo de acabado.</small></label>

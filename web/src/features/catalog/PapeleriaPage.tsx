@@ -19,6 +19,7 @@ export function PapeleriaPage({ onBack, initialSearchQuery = "", initialCategory
   const [products, setProducts] = useState<CatalogProduct[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "setup" | "error">("loading");
   const [authPrompt, setAuthPrompt] = useState("");
+  const [selectedDesigns, setSelectedDesigns] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let active = true;
@@ -35,7 +36,7 @@ export function PapeleriaPage({ onBack, initialSearchQuery = "", initialCategory
     return () => { active = false; };
   }, []);
 
-  async function addProduct(product: CatalogProduct) {
+  async function addProduct(product: CatalogProduct, designId?: string) {
     const supabase = createSupabaseBrowserClient();
     const { data: { user } } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
     if (!user) {
@@ -43,7 +44,7 @@ export function PapeleriaPage({ onBack, initialSearchQuery = "", initialCategory
       return;
     }
     setAuthPrompt("");
-    shop.addToCart(product);
+    shop.addToCart(product, designId);
   }
 
   const visibleProducts = useMemo(() => products.filter((product) => {
@@ -81,10 +82,10 @@ export function PapeleriaPage({ onBack, initialSearchQuery = "", initialCategory
       {state === "setup" ? <section className={styles.empty}><span aria-hidden="true">✳</span><h2>La tienda está preparando su catálogo.</h2><p>En cuanto conectemos la base de datos, aquí aparecerán los productos disponibles.</p></section> : null}
       {state === "error" ? <section className={styles.empty}><h2>No pudimos cargar el catálogo.</h2><p>Vuelve a intentarlo en unos minutos.</p></section> : null}
       {state === "ready" && visibleProducts.length === 0 ? <section className={styles.empty}><span aria-hidden="true">✳</span><h2>{query || filter !== "Todo" || minPrice || maxPrice ? "No encontramos resultados." : "Estamos preparando algo bonito."}</h2><p>{query || filter !== "Todo" || minPrice || maxPrice ? "Prueba otra búsqueda o ajusta los filtros." : "Pronto encontrarás aquí la colección de papelería de Entre Líneas."}</p></section> : null}
-      {state === "ready" && visibleProducts.length > 0 ? <div className={styles.products}>{visibleProducts.map((product) => <article className={styles.product} key={product.id}>
-        <div className={styles.art}>{product.imageUrl ? <Image src={product.imageUrl} alt={product.name} fill sizes="(max-width: 660px) 50vw, 25vw" unoptimized /> : <span>ENTRE LÍNEAS</span>}</div>
-        <div className={styles.productInfo}><small>{product.categoryName}</small><h2>{product.name}</h2>{product.variantLabel && <p className={styles.variant}>{product.variantLabel}</p>}{product.description && <p>{product.description}</p>}{product.discountPercent > 0 ? <div className={styles.salePrice}><del>{money.format(product.originalPrice)}</del><strong>{money.format(product.price)}</strong><span>{product.discountPercent}% menos</span></div> : <strong>{money.format(product.price)}</strong>}<div className={styles.productActions}><button type="button" className={styles.addToCart} disabled={product.stock < 1} onClick={() => void addProduct(product)}>{product.stock > 0 ? "Agregar al carrito" : "Agotado"}</button><button type="button" className={styles.favoriteButton} aria-label={shop.isFavorite(product.id) ? `Quitar ${product.name} de favoritos` : `Agregar ${product.name} a favoritos`} aria-pressed={shop.isFavorite(product.id)} onClick={() => shop.toggleFavorite(product)}>{shop.isFavorite(product.id) ? "♥" : "♡"}</button></div></div>
-      </article>)}</div> : null}
+      {state === "ready" && visibleProducts.length > 0 ? <div className={styles.products}>{visibleProducts.map((product) => { const selectedId = selectedDesigns[product.id] ?? product.designs.find((design) => design.stock > 0)?.id ?? product.designs[0]?.id; const design = product.designs.find((item) => item.id === selectedId); const available = design ? design.stock : product.designs.length ? 0 : product.stock; const imageUrl = design?.imageUrl ?? product.imageUrl; return <article className={`${styles.product} ${available < 1 ? styles.outOfStock : ""}`} key={product.id}>
+        <div className={styles.art}>{available < 1 && <span className={styles.stockBadge}>AGOTADO</span>}{imageUrl ? <Image src={imageUrl} alt={product.name} fill sizes="(max-width: 660px) 50vw, 25vw" unoptimized /> : <span>ENTRE LÍNEAS</span>}</div>
+        <div className={styles.productInfo}><small>{product.categoryName}</small><h2>{product.name}</h2>{product.designs.length > 0 ? <label className={styles.designPicker}>Diseño<select value={selectedId} onChange={(event) => setSelectedDesigns((current) => ({ ...current, [product.id]: event.target.value }))}>{product.designs.map((item) => <option key={item.id} value={item.id} disabled={item.stock < 1}>{item.name}{item.stock < 1 ? " · Agotado" : ` · ${item.stock} disponibles`}</option>)}</select></label> : product.variantLabel && <p className={styles.variant}>{product.variantLabel}</p>}{product.description && <p>{product.description}</p>}{product.discountPercent > 0 ? <div className={styles.salePrice}><del>{money.format(product.originalPrice)}</del><strong>{money.format(product.price)}</strong><span>{product.discountPercent}% menos</span></div> : <strong>{money.format(product.price)}</strong>}<div className={styles.productActions}><button type="button" className={styles.addToCart} disabled={available < 1} onClick={() => void addProduct(product, design?.id)}>{available > 0 ? "Agregar al carrito" : "No disponible"}</button><button type="button" className={styles.favoriteButton} aria-label={shop.isFavorite(product.id) ? `Quitar ${product.name} de favoritos` : `Agregar ${product.name} a favoritos`} aria-pressed={shop.isFavorite(product.id)} onClick={() => shop.toggleFavorite(product)}>{shop.isFavorite(product.id) ? "♥" : "♡"}</button></div></div>
+      </article>; })}</div> : null}
       <section className={styles.contact} aria-labelledby="papeleria-contacto">
         <p className={styles.eyebrow}>¿NECESITAS AYUDA?</p>
         <h2 id="papeleria-contacto">Estamos para ayudarte</h2>

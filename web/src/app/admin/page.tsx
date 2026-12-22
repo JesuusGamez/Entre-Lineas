@@ -41,7 +41,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     supabase.from("products").select("id", { count: "exact", head: true }),
     supabase.from("categories").select("id", { count: "exact", head: true }),
     supabase.rpc("admin_list_users"),
-    supabase.from("categories").select("id,name,parent_id,is_active,discount_percent,description,is_core,show_on_home").order("sort_order").order("name"),
+    supabase.from("categories").select("id,name,parent_id,is_active,discount_percent,description,is_core,show_on_home,image_path").order("sort_order").order("name"),
     supabase.from("delivery_zones").select("id,name,fee,is_active").order("name"),
     orderQuery,
     supabase.from("order_notifications").select("id,title,message,created_at").eq("user_id", user.id).is("read_at", null).order("created_at", { ascending: false }).limit(5),
@@ -50,6 +50,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     (() => { let query = supabase.from("store_sales").select("id,total,created_at").order("created_at", { ascending: false }).limit(1000); if (selectedRange !== "all") query = query.gte("created_at", since.toISOString()); return query; })(),
   ]);
   const { data: orderItems } = await supabase.from("order_items").select("order_id,product_name,variant_label,quantity,customization_data,reference_path").in("order_id", (orderRows ?? []).map((item) => item.id));
+  const { data: productDesignRows } = await supabase.from("product_variants").select("id,product_id,name,stock").eq("is_active", true).order("sort_order").order("name");
   const referenceUrls = new Map<string, string>();
   for (const item of orderItems ?? []) {
     if (!item.reference_path) continue;
@@ -62,7 +63,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const adminUsers = (Array.isArray(usersResult.data) ? usersResult.data : []) as AdminUser[];
   const categories = categoryRows ?? [];
   const depthFor = (id: string, parentId: string | null) => parentId ? (categories.find((item) => item.id === parentId)?.parent_id ? 2 : 1) : 0;
-  const parents = categories.map((item) => ({ id: item.id, name: item.name, parentId: item.parent_id, depth: depthFor(item.id, item.parent_id), isActive: item.is_active, discountPercent: Number(item.discount_percent ?? 0), description: item.description ?? "", isCore: Boolean(item.is_core), showOnHome: Boolean(item.show_on_home) }));
+  const parents = categories.map((item) => ({ id: item.id, name: item.name, parentId: item.parent_id, depth: depthFor(item.id, item.parent_id), isActive: item.is_active, discountPercent: Number(item.discount_percent ?? 0), description: item.description ?? "", isCore: Boolean(item.is_core), showOnHome: Boolean(item.show_on_home), imageUrl: item.image_path ? supabase.storage.from("product-images").getPublicUrl(item.image_path).data.publicUrl : null }));
   const revenueByCategory = new Map<string, number>();
   for (const item of [...(paidOrderItems ?? []), ...(physicalItems ?? [])]) revenueByCategory.set(item.category_name || "Sin categoría", (revenueByCategory.get(item.category_name || "Sin categoría") ?? 0) + Number(item.line_total));
   const revenueCategories = [...revenueByCategory].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
@@ -70,6 +71,8 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     ...categories.map((item) => ({ id: item.id, name: `${item.parent_id ? "↳ " : ""}${item.name}`, type: "category" as const, discount: Number(item.discount_percent ?? 0) })),
     ...(discountProducts ?? []).map((item) => ({ id: item.id, name: `${item.name}${item.variant_label ? ` · ${item.variant_label}` : ""}`, type: "product" as const, price: Number(item.price), discount: Number(item.discount_percent ?? 0) })),
   ];
+  const productDesigns = new Map<string, { id: string; name: string; stock: number }[]>();
+  for (const design of productDesignRows ?? []) productDesigns.set(design.product_id, [...(productDesigns.get(design.product_id) ?? []), { id: design.id, name: design.name, stock: design.stock }]);
 
   return <main className={styles.shell}>
     <AdminOrderLiveRefresh userId={user.id}/>
@@ -82,9 +85,9 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     </section>
     {(adminNotices ?? []).length > 0 && <section className={styles.panel}><div className={styles.panelHeading}><h2>Avisos nuevos</h2><Link className={styles.textLink} href="/notificaciones">Ver notificaciones →</Link></div>{adminNotices?.map((notice) => <p className={styles.helper} key={notice.id}><strong>{notice.title}:</strong> {notice.message}</p>)}</section>}
     <AdminDashboardTabs initialTab={selectedTab} sections={[
-      { id: "catalogo", label: "Catálogo", content: <section id="categorias" className={styles.panel}><div className={styles.panelHeading}><h2>Categorías y subcategorías</h2><p>Ordena productos por familia y formato.</p></div><p className={styles.helper}>Todas las categorías empiezan disponibles. Puedes pausarlas desde aquí para mostrar “Próximamente”; al volver a activarlas, los clientes podrán entrar de nuevo. Para diferenciar “50 hojas” y “100 hojas”, regístralos como productos separados con su variante, precio e inventario.</p><CategoryManager parents={parents}/><div className={styles.catalogTabActions}><Link className={styles.createProductLink} href="/admin/products">Administrar productos →</Link></div></section> },
+      { id: "catalogo", label: "Catálogo", content: <section id="categorias" className={styles.panel}><div className={styles.panelHeading}><h2>Categorías y subcategorías</h2><p>Ordena productos por familia y formato.</p></div><p className={styles.helper}>Todas las categorías empiezan disponibles. Puedes pausarlas desde aquí para mostrar “Próximamente”. Edita sus imágenes desde cada fila. Para un producto con varios diseños, registra las opciones y existencias en un solo producto; cada diseño se agota por separado.</p><CategoryManager parents={parents}/><div className={styles.catalogTabActions}><Link className={styles.createProductLink} href="/admin/products">Administrar productos →</Link></div></section> },
       { id: "descuentos", label: "Descuentos", content: <section className={styles.panel}><div className={styles.panelHeading}><h2>Descuentos rápidos</h2><p>Selecciona un producto o categoría y define el porcentaje.</p></div><DiscountManager targets={discountTargets}/></section> },
-      { id: "economia", label: "Economía", content: <section className={styles.panel}><EconomyDashboard range={selectedRange} onlineTotal={(paidOrders ?? []).reduce((sum, order) => sum + Number(order.total), 0)} onlineCount={(paidOrders ?? []).length} physicalTotal={(physicalSales ?? []).reduce((sum, sale) => sum + Number(sale.total), 0)} physicalCount={(physicalSales ?? []).length} categories={revenueCategories} products={(discountProducts ?? []).map((product) => ({ id: product.id, name: product.name, variant_label: product.variant_label, price: Number(product.price), stock: Number(product.stock) }))}/></section> },
+      { id: "economia", label: "Economía", content: <section className={styles.panel}><EconomyDashboard range={selectedRange} onlineTotal={(paidOrders ?? []).reduce((sum, order) => sum + Number(order.total), 0)} onlineCount={(paidOrders ?? []).length} physicalTotal={(physicalSales ?? []).reduce((sum, sale) => sum + Number(sale.total), 0)} physicalCount={(physicalSales ?? []).length} categories={revenueCategories} products={(discountProducts ?? []).map((product) => ({ id: product.id, name: product.name, variant_label: product.variant_label, price: Number(product.price), stock: Number(product.stock), designs: productDesigns.get(product.id) ?? [] }))}/></section> },
       { id: "usuarios", label: "Usuarios", content: <section className={styles.panel}><div className={styles.panelHeading}><h2>Usuarios y permisos</h2><p>{totalUsers} cuentas registradas</p></div><p className={styles.helper}>Busca las cuentas registradas, asigna permisos de administrador o suspende el acceso.</p><UserManager users={adminUsers}/></section> },
       { id: "entregas", label: "Entregas", content: <section className={styles.panel}>
       <div className={styles.panelHeading}><h2>Tarifas de domicilio</h2></div>

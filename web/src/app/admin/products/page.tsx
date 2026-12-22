@@ -25,10 +25,14 @@ export default async function AdminProductsPage() {
     <section className={styles.setupPanel}><p className={styles.eyebrow}>CATÁLOGO</p><h1>Acceso reservado</h1><p>Esta sección está disponible únicamente para administradores de Entre Líneas.</p><Link className={styles.setupLink} href="/">Volver a la tienda</Link></section>
   </main>;
 
-  const [{ data: rows, error }, { data: categories }] = await Promise.all([
+  const [{ data: rows, error }, { data: categories }, { data: variantRows }] = await Promise.all([
     supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,image_path,status,category_id,customization_enabled,customization_fields,customization_image_required,categories(name)").order("created_at", { ascending: false }),
     supabase.from("categories").select("id,name,parent_id,is_active").order("sort_order").order("name"),
+    supabase.from("product_variants").select("product_id,name,stock").order("sort_order").order("name"),
   ]);
+
+  const designs = new Map<string, { name: string; stock: number }[]>();
+  for (const row of variantRows ?? []) designs.set(row.product_id, [...(designs.get(row.product_id) ?? []), { name: row.name, stock: row.stock }]);
 
   const products: AdminProduct[] = (rows ?? []).map((row) => {
     const category = row.categories as unknown as { name: string } | null;
@@ -50,6 +54,7 @@ export default async function AdminProductsPage() {
       customizationEnabled: Boolean(row.customization_enabled),
       customizationFields: Array.isArray(row.customization_fields) ? row.customization_fields : [],
       customizationImageRequired: Boolean(row.customization_image_required),
+      designs: designs.get(row.id) ?? [],
     };
   });
   const allCategories = (categories ?? []).filter((row) => row.is_active || !(categories ?? []).some((child) => child.parent_id === row.id));
