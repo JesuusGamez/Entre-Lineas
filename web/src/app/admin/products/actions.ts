@@ -129,7 +129,7 @@ export async function createCategoryAction(_state: AdminActionState, formData: F
   }
   const slug = slugify(name);
   if (!slug) return failure("Escribe un nombre de categoría válido.");
-  const { error } = await supabase.from("categories").insert({ parent_id: parentId || null, name, slug, description, is_active: formData.get("availability") !== "coming_soon" });
+  const { error } = await supabase.from("categories").insert({ parent_id: parentId || null, name, slug, description, is_active: formData.get("availability") !== "coming_soon", show_on_home: !parentId && formData.get("show_on_home") === "on" });
   if (error?.code === "23505") return failure("Ya existe una categoría con ese nombre o identificador.");
   if (error) return failure("No se pudo guardar la categoría.");
   updateTag("catalog");
@@ -145,11 +145,27 @@ export async function updateCategoryAction(_state: AdminActionState, formData: F
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   if (!id || name.length < 2 || name.length > 80 || description.length > 300) return failure("Revisa el nombre y la descripción de la categoría.");
-  const { error } = await supabase.from("categories").update({ name, slug: slugify(name), description, is_active: formData.get("is_active") === "on", updated_at: new Date().toISOString() }).eq("id", id);
+  const { error } = await supabase.from("categories").update({ name, slug: slugify(name), description, is_active: formData.get("is_active") === "on", show_on_home: formData.get("show_on_home") === "on", updated_at: new Date().toISOString() }).eq("id", id);
   if (error?.code === "23505") return failure("Ya existe una categoría con ese nombre.");
   if (error) return failure("No se pudieron guardar los cambios de la categoría.");
   updateTag("catalog"); updateTag("home-categories"); revalidatePath("/"); revalidatePath("/admin");
   return { message: "Categoría actualizada.", success: true };
+}
+
+export async function deleteCategoryAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const supabase = await authorizedAdmin();
+  if (!supabase) return failure("Inicia sesión con una cuenta administradora.");
+  const id = String(formData.get("category_id") ?? "");
+  if (!id) return failure("No encontramos esa categoría.");
+  const { error } = await supabase.rpc("admin_delete_category", { p_category_id: id });
+  if (error) {
+    if (error.message.includes("core_category_protected")) return failure("Las seis categorías principales están protegidas y no se pueden eliminar.");
+    if (error.message.includes("category_has_children")) return failure("Primero elimina o mueve sus subcategorías.");
+    if (error.message.includes("category_has_products")) return failure("No se puede eliminar: todavía tiene productos asociados.");
+    return failure("No se pudo eliminar la categoría.");
+  }
+  updateTag("catalog"); updateTag("home-categories"); revalidatePath("/"); revalidatePath("/admin");
+  return { message: "Categoría eliminada.", success: true };
 }
 
 export async function changeUserRoleAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {

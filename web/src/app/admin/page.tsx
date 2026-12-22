@@ -10,6 +10,7 @@ import { UserManager, type AdminUser } from "./users/UserManager";
 import { createDeliveryZoneAction, updateDeliveryZoneAction } from "@/features/shop/admin-actions";
 import { AdminOrderLiveRefresh } from "@/features/shop/AdminOrderLiveRefresh";
 import { OrderReviewForm, OrderStatusForm } from "./OrderActions";
+import { EconomyDashboard } from "./EconomyDashboard";
 import styles from "./products/admin.module.css";
 
 export const metadata: Metadata = { title: "Panel de administración · Entre Líneas" };
@@ -36,22 +37,29 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
 
   let orderQuery = supabase.from("orders").select("id,customer_name,customer_phone,delivery_address,delivery_zone_name,payment_method,payment_status,status,total,created_at").order("created_at", { ascending: false }).limit(300);
   if (selectedRange !== "all") orderQuery = orderQuery.gte("created_at", since.toISOString());
-  const [{ count: productCount }, { count: categoryCount }, usersResult, { data: categoryRows }, { data: zoneRows }, { data: orderRows }, { data: adminNotices }, { data: discountProducts }] = await Promise.all([
+  const [{ count: productCount }, { count: categoryCount }, usersResult, { data: categoryRows }, { data: zoneRows }, { data: orderRows }, { data: adminNotices }, { data: discountProducts }, { data: paidOrders }, { data: physicalSales }] = await Promise.all([
     supabase.from("products").select("id", { count: "exact", head: true }),
     supabase.from("categories").select("id", { count: "exact", head: true }),
     supabase.rpc("admin_list_users"),
-    supabase.from("categories").select("id,name,parent_id,is_active,discount_percent,description").order("sort_order").order("name"),
+    supabase.from("categories").select("id,name,parent_id,is_active,discount_percent,description,is_core,show_on_home").order("sort_order").order("name"),
     supabase.from("delivery_zones").select("id,name,fee,is_active").order("name"),
     orderQuery,
     supabase.from("order_notifications").select("id,title,message,created_at").eq("user_id", user.id).is("read_at", null).order("created_at", { ascending: false }).limit(5),
-    supabase.from("products").select("id,name,variant_label,price,discount_percent").order("name"),
+    supabase.from("products").select("id,name,variant_label,price,discount_percent,stock").order("name"),
+    (() => { let query = supabase.from("orders").select("id,total,created_at").eq("payment_status", "paid").order("created_at", { ascending: false }).limit(1000); if (selectedRange !== "all") query = query.gte("created_at", since.toISOString()); return query; })(),
+    (() => { let query = supabase.from("store_sales").select("id,total,created_at").order("created_at", { ascending: false }).limit(1000); if (selectedRange !== "all") query = query.gte("created_at", since.toISOString()); return query; })(),
   ]);
   const { data: orderItems } = await supabase.from("order_items").select("order_id,product_name,variant_label,quantity").in("order_id", (orderRows ?? []).map((item) => item.id));
+  const { data: paidOrderItems } = (paidOrders ?? []).length ? await supabase.from("order_items").select("order_id,category_name,line_total").in("order_id", (paidOrders ?? []).map((item) => item.id)) : { data: [] };
+  const { data: physicalItems } = (physicalSales ?? []).length ? await supabase.from("store_sale_items").select("sale_id,category_name,line_total").in("sale_id", (physicalSales ?? []).map((item) => item.id)) : { data: [] };
   const totalUsers = Array.isArray(usersResult.data) ? usersResult.data.length : 0;
   const adminUsers = (Array.isArray(usersResult.data) ? usersResult.data : []) as AdminUser[];
   const categories = categoryRows ?? [];
   const depthFor = (id: string, parentId: string | null) => parentId ? (categories.find((item) => item.id === parentId)?.parent_id ? 2 : 1) : 0;
-  const parents = categories.map((item) => ({ id: item.id, name: item.name, parentId: item.parent_id, depth: depthFor(item.id, item.parent_id), isActive: item.is_active, discountPercent: Number(item.discount_percent ?? 0), description: item.description ?? "" }));
+  const parents = categories.map((item) => ({ id: item.id, name: item.name, parentId: item.parent_id, depth: depthFor(item.id, item.parent_id), isActive: item.is_active, discountPercent: Number(item.discount_percent ?? 0), description: item.description ?? "", isCore: Boolean(item.is_core), showOnHome: Boolean(item.show_on_home) }));
+  const revenueByCategory = new Map<string, number>();
+  for (const item of [...(paidOrderItems ?? []), ...(physicalItems ?? [])]) revenueByCategory.set(item.category_name || "Sin categoría", (revenueByCategory.get(item.category_name || "Sin categoría") ?? 0) + Number(item.line_total));
+  const revenueCategories = [...revenueByCategory].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
   const discountTargets = [
     ...categories.map((item) => ({ id: item.id, name: `${item.parent_id ? "↳ " : ""}${item.name}`, type: "category" as const, discount: Number(item.discount_percent ?? 0) })),
     ...(discountProducts ?? []).map((item) => ({ id: item.id, name: `${item.name}${item.variant_label ? ` · ${item.variant_label}` : ""}`, type: "product" as const, price: Number(item.price), discount: Number(item.discount_percent ?? 0) })),
@@ -70,6 +78,7 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
     <AdminDashboardTabs initialTab={selectedTab} sections={[
       { id: "catalogo", label: "Catálogo", content: <section id="categorias" className={styles.panel}><div className={styles.panelHeading}><h2>Categorías y subcategorías</h2><p>Ordena productos por familia y formato.</p></div><p className={styles.helper}>Todas las categorías empiezan disponibles. Puedes pausarlas desde aquí para mostrar “Próximamente”; al volver a activarlas, los clientes podrán entrar de nuevo. Para diferenciar “50 hojas” y “100 hojas”, regístralos como productos separados con su variante, precio e inventario.</p><CategoryManager parents={parents}/><div className={styles.catalogTabActions}><Link className={styles.createProductLink} href="/admin/products">Administrar productos →</Link></div></section> },
       { id: "descuentos", label: "Descuentos", content: <section className={styles.panel}><div className={styles.panelHeading}><h2>Descuentos rápidos</h2><p>Selecciona un producto o categoría y define el porcentaje.</p></div><DiscountManager targets={discountTargets}/></section> },
+      { id: "economia", label: "Economía", content: <section className={styles.panel}><EconomyDashboard range={selectedRange} onlineTotal={(paidOrders ?? []).reduce((sum, order) => sum + Number(order.total), 0)} onlineCount={(paidOrders ?? []).length} physicalTotal={(physicalSales ?? []).reduce((sum, sale) => sum + Number(sale.total), 0)} physicalCount={(physicalSales ?? []).length} categories={revenueCategories} products={(discountProducts ?? []).map((product) => ({ id: product.id, name: product.name, variant_label: product.variant_label, price: Number(product.price), stock: Number(product.stock) }))}/></section> },
       { id: "usuarios", label: "Usuarios", content: <section className={styles.panel}><div className={styles.panelHeading}><h2>Usuarios y permisos</h2><p>{totalUsers} cuentas registradas</p></div><p className={styles.helper}>Busca las cuentas registradas, asigna permisos de administrador o suspende el acceso.</p><UserManager users={adminUsers}/></section> },
       { id: "entregas", label: "Entregas", content: <section className={styles.panel}>
       <div className={styles.panelHeading}><h2>Tarifas de domicilio</h2></div>

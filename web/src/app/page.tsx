@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { FormEvent, useEffect, useState } from "react";
 import { PapeleriaPage } from "@/features/catalog/PapeleriaPage";
-import { loadActiveHomeCategories } from "@/features/catalog/actions";
+import { loadActiveHomeCategories, type HomeCategory } from "@/features/catalog/actions";
 import { useShopState } from "@/features/shop/ShopStateProvider";
 import { NotificationBell } from "@/features/shop/NotificationBell";
 import styles from "./page.module.css";
@@ -74,7 +74,7 @@ export default function Home() {
   const [categoryNotice, setCategoryNotice] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeSearch, setActiveSearch] = useState("");
-  const [activeHomeCategories, setActiveHomeCategories] = useState<string[] | null>(null);
+  const [activeHomeCategories, setActiveHomeCategories] = useState<HomeCategory[] | null>(null);
   const { cartCount, favorites } = useShopState();
   useEffect(() => {
     const timer = window.setInterval(() => setActiveSlide((slide) => (slide + 1) % slides.length), 10000);
@@ -116,8 +116,8 @@ export default function Home() {
       </section>
 
       <section className={styles.section} id="categorias"><div className={styles.sectionHead}><h2>Explora nuestras categorías</h2><a href="#categorias">Ver todas <span>→</span></a></div>
-        <div className={styles.categories}>{categories.map((category, index) => { const isSoon = activeHomeCategories ? !activeHomeCategories.includes(category.slug) : category.soon; return <a className={styles.category} key={category.label} href="#categorias" onClick={(event) => { event.preventDefault(); if (isSoon) { setCategoryNotice(`${category.label} estará disponible próximamente.`); return; } setCategoryNotice(""); setSelectedCategory(category.slug); setActiveSearch(""); setShowPaper(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} style={{ backgroundImage: `linear-gradient(0deg,#090807 0%,#090807b8 26%,transparent 82%),url('/images/${category.image}')` }}>
-          <span className={styles.categoryIcon}><CategoryIcon kind={index} /></span><span className={styles.categoryCopy}>{isSoon && <small>Próximamente</small>}<strong>{category.label}</strong></span><span className={styles.chevron} aria-hidden="true">›</span>
+        <div className={styles.categories}>{(activeHomeCategories ?? categories.map((category) => ({ slug: category.slug, name: category.label, is_active: !category.soon }))).map((category, index) => { const isSoon = !category.is_active; const image = categories.find((known) => known.slug === category.slug)?.image ?? "category-stationery-clean.jpg"; return <a className={styles.category} key={category.slug} href="#categorias" onClick={(event) => { event.preventDefault(); if (isSoon) { setCategoryNotice(`${category.name} estará disponible próximamente.`); return; } setCategoryNotice(""); setSelectedCategory(category.slug); setActiveSearch(""); setShowPaper(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} style={{ backgroundImage: `linear-gradient(0deg,#090807 0%,#090807b8 26%,transparent 82%),url('/images/${image}')` }}>
+          <span className={styles.categoryIcon}><CategoryIcon kind={index % 6} /></span><span className={styles.categoryCopy}>{isSoon && <small>Próximamente</small>}<strong>{category.name}</strong></span><span className={styles.chevron} aria-hidden="true">›</span>
         </a>; })}</div>
       </section>
       <section className={`${styles.section} ${styles.serviceSection}`} id="servicios"><div className={styles.sectionHead}><h2>Nuestros servicios</h2><a href="#servicios">Ver todos los servicios <span>→</span></a></div><div className={styles.services}>{services.map((service, index) => <article className={styles.service} key={service}><ServiceIcon kind={index}/><strong>{service}</strong></article>)}</div></section>
