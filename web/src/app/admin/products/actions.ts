@@ -53,7 +53,7 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   const name = String(formData.get("name") ?? "").trim();
   const description = String(formData.get("description") ?? "").trim();
   const parentCategoryId = String(formData.get("parent_category_id") ?? "").trim();
-  const categoryId = String(formData.get("category_id") ?? "");
+  const subcategoryId = String(formData.get("category_id") ?? "").trim();
   const price = Number(formData.get("price"));
   const discountPercent = Number(formData.get("discount_percent") ?? 0);
   const stock = Number(formData.get("stock"));
@@ -67,7 +67,6 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
 
   if (name.length < 2 || name.length > 120) return failure("El nombre debe tener entre 2 y 120 caracteres.");
   if (!parentCategoryId) return failure("Selecciona una categoría.");
-  if (!categoryId) return failure("Selecciona una subcategoría.");
   if (!Number.isFinite(price) || price < 0) return failure("Escribe un precio válido en pesos colombianos.");
   if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) return failure("El descuento debe estar entre 0 y 100%.");
   if (!Number.isInteger(stock) || stock < 0) return failure("La cantidad disponible debe ser un número entero igual o mayor que cero.");
@@ -76,14 +75,22 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   if (customizationFields.length > 8 || customizationFields.some((field) => field.length > 60)) return failure("Usa hasta ocho preguntas de personalización, de máximo 60 caracteres cada una.");
   if (!customizationEnabled && (customizationFields.length || customizationImageRequired)) return failure("Activa la personalización antes de configurar sus requisitos.");
 
-  const { data: category, error: categoryError } = await supabase.from("categories").select("id").eq("id", categoryId).eq("parent_id", parentCategoryId).eq("is_active", true).maybeSingle();
-  if (categoryError) {
-    console.error("[admin/products] Error al verificar subcategoría", { code: categoryError.code, message: categoryError.message });
-    return failure("No pudimos validar la subcategoría. Actualiza la página y vuelve a intentarlo.");
+  const { data: rootCategory, error: rootError } = await supabase.from("categories").select("id,parent_id,is_active").eq("id", parentCategoryId).maybeSingle();
+  if (rootError) {
+    console.error("[admin/products] Error al verificar categoría principal", { code: rootError.code, message: rootError.message });
+    return failure("No pudimos validar la categoría. Actualiza la página y vuelve a intentarlo.");
   }
-  if (!category) return failure("La subcategoría no corresponde a la categoría seleccionada. Elige ambas de nuevo.");
-  const { data: rootCategory } = await supabase.from("categories").select("is_active").eq("id", parentCategoryId).maybeSingle();
-  if (!rootCategory?.is_active) return failure("La categoría principal está marcada como próximamente. Actívala antes de publicar productos.");
+  if (!rootCategory || rootCategory.parent_id || !rootCategory.is_active) return failure("Selecciona una categoría principal disponible.");
+  let categoryId = parentCategoryId;
+  if (subcategoryId) {
+    const { data: category, error: categoryError } = await supabase.from("categories").select("id").eq("id", subcategoryId).eq("parent_id", parentCategoryId).eq("is_active", true).maybeSingle();
+    if (categoryError) {
+      console.error("[admin/products] Error al verificar subcategoría", { code: categoryError.code, message: categoryError.message });
+      return failure("No pudimos validar la subcategoría. Actualiza la página y vuelve a intentarlo.");
+    }
+    if (!category) return failure("La subcategoría no corresponde a la categoría seleccionada. Elige ambas de nuevo.");
+    categoryId = category.id;
+  }
 
   const slug = slugify([name, variantLabel].filter(Boolean).join(" "));
   if (!slug) return failure("El nombre debe incluir letras o números para identificar el producto.");
@@ -287,7 +294,11 @@ export async function applyDiscountAction(_state: AdminActionState, formData: Fo
         const { error: subcategoryError } = await supabase.from("categories").update({ discount_percent: 0, updated_at: new Date().toISOString() }).in("id", descendants);
         if (subcategoryError) return failure("No se pudo actualizar el descuento en las subcategorías.");
       }
-      const { error: productError } = await supabase.from("products").update({ discount_percent: 0 }).in("category_id", descendants);
+      const productCategoryIds = category.parent_id ? descendants : [category.id, ...descendants];
+      const { error: productError } = await supabase.from("products").update({ discount_percent: 0 }).in("category_id", productCategoryIds);
+      if (productError) return failure("El descuento quedó guardado en la categoría, pero no se pudo actualizar el precio de todos sus productos.");
+    } else if (!category.parent_id) {
+      const { error: productError } = await supabase.from("products").update({ discount_percent: 0 }).eq("category_id", category.id);
       if (productError) return failure("El descuento quedó guardado en la categoría, pero no se pudo actualizar el precio de todos sus productos.");
     }
   }
@@ -306,7 +317,8 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   const description = String(formData.get("description") ?? "").trim();
   const variantLabel = String(formData.get("variant_label") ?? "").trim();
   const designs = parseDesigns(formData);
-  const categoryId = String(formData.get("category_id") ?? "");
+  const parentCategoryId = String(formData.get("parent_category_id") ?? "").trim();
+  const subcategoryId = String(formData.get("category_id") ?? "").trim();
   const price = Number(formData.get("price"));
   const discountPercent = formData.has("discount_percent") ? Number(formData.get("discount_percent")) : null;
   const stock = Number(formData.get("stock"));
@@ -314,16 +326,20 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   const customizationEnabled = formData.get("customization_enabled") === "on";
   const customizationFields = String(formData.get("customization_fields") ?? "").split(/\r?\n/).map((field) => field.trim()).filter(Boolean);
   const customizationImageRequired = formData.get("customization_image_required") === "on";
-  if (!productId || name.length < 2 || name.length > 120 || description.length > 1000 || variantLabel.length > 100 || !categoryId || !Number.isFinite(price) || price < 0) return failure("Revisa el nombre, categoría, descripción y precio del producto.");
+  if (!productId || name.length < 2 || name.length > 120 || description.length > 1000 || variantLabel.length > 100 || !parentCategoryId || !Number.isFinite(price) || price < 0) return failure("Revisa el nombre, categoría, descripción y precio del producto.");
   if (discountPercent !== null && (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100)) return failure("El descuento debe estar entre 0 y 100%.");
   if (!Number.isInteger(stock) || stock < 0) return failure("El inventario debe ser un número entero igual o mayor que cero.");
   if (designs.length > 20 || designs.some((design) => !design.name || design.name.length > 100 || !Number.isInteger(design.stock) || design.stock < 0) || new Set(designs.map((design) => design.name.toLocaleLowerCase("es"))).size !== designs.length) return failure("Revisa los diseños: escribe uno por línea como “Azul | 5”, con nombre único e inventario entero.");
   if (customizationFields.length > 8 || customizationFields.some((field) => field.length > 60)) return failure("Usa hasta ocho preguntas de personalización, de máximo 60 caracteres cada una.");
   if (!["active", "draft", "archived"].includes(status)) return failure("Elige un estado válido.");
-  const { data: category } = await supabase.from("categories").select("id,parent_id").eq("id", categoryId).eq("is_active", true).maybeSingle();
-  if (!category?.parent_id) return failure("Selecciona una subcategoría activa.");
-  const { data: rootCategory } = await supabase.from("categories").select("is_active").eq("id", category.parent_id).maybeSingle();
-  if (!rootCategory?.is_active) return failure("La categoría principal está marcada como próximamente.");
+  const { data: rootCategory } = await supabase.from("categories").select("id,parent_id,is_active").eq("id", parentCategoryId).maybeSingle();
+  if (!rootCategory || rootCategory.parent_id || !rootCategory.is_active) return failure("Selecciona una categoría principal disponible.");
+  let categoryId = parentCategoryId;
+  if (subcategoryId) {
+    const { data: category } = await supabase.from("categories").select("id").eq("id", subcategoryId).eq("parent_id", parentCategoryId).eq("is_active", true).maybeSingle();
+    if (!category) return failure("La subcategoría no corresponde a la categoría seleccionada. Elige ambas de nuevo.");
+    categoryId = category.id;
+  }
   const imageEntry = formData.get("image_file");
   let newImagePath: string | undefined;
   if (imageEntry instanceof File && imageEntry.size > 0) {

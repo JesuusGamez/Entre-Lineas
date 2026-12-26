@@ -7,6 +7,9 @@ import { PapeleriaPage } from "@/features/catalog/PapeleriaPage";
 import { loadActiveHomeCategories, loadAvailableCategories, loadHomeSlides, type HomeCategory, type HomeSlide, type MenuCategory } from "@/features/catalog/actions";
 import { useShopState } from "@/features/shop/ShopStateProvider";
 import { NotificationBell } from "@/features/shop/NotificationBell";
+import { FaBarcode, FaBookOpen, FaCopy, FaCreditCard, FaEnvelope, FaGem, FaGift, FaHeadset, FaHome, FaImage, FaInfoCircle, FaInstagram, FaMagic, FaPaintBrush, FaPrint, FaShapes, FaShieldAlt, FaStar, FaTag, FaTruck, FaTshirt, FaWhatsapp } from "react-icons/fa";
+import { GiBalloons } from "react-icons/gi";
+import type { IconType } from "react-icons";
 import styles from "./page.module.css";
 
 const slides = [
@@ -24,46 +27,21 @@ const categories = [
 ];
 const services = ["Impresión", "Fotocopias", "Escaneo", "Impresión de imágenes y fotografías", "Stickers personalizados"];
 
-function CategoryIcon({ kind }: { kind: string }) {
-  const p = kind === "diamond" ? <><path d="M3 9 9 3h8l5 6-10 12L3 9Z"/><path d="m3 9 9 1 10-1M9 3l3 7 5-7m-5 7v12"/></>
-    : kind === "shirt" ? <><path d="m8 5 4-2 4 2 5 5-3 4-3-2v10H9V12l-3 2-3-4 5-5Z"/><path d="m8 5 2 6h6l2-6"/></>
-      : kind === "gift" ? <><path d="M4 10h16v11H4zM3 7h18v4H3zM12 7v14"/><path d="M12 7H8c-5 0-4-6 0-6 3 0 4 6 4 6Zm0 0h4c5 0 4-6 0-6-3 0-4 6-4 6Z"/></>
-        : kind === "balloons" ? <><circle cx="8" cy="10" r="6"/><circle cx="17" cy="8" r="6"/><path d="m7 16-2 5 3 1m10-8 2 5-3 1M12 20v3m-4 0h8"/></>
-          : kind === "book" ? <><path d="M4 4h14v18H4zM8 2h13v18M7 9h8M7 13h8M7 17h6"/></>
-            : kind === "craft" ? <><path d="m3 21 1-4L17 4l4 4L8 21H3Z"/><path d="m14 7 4 4M3 3v5m-2-2h5M19 15v6m-3-3h6"/></>
-              : <><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></>;
-  return <svg viewBox="0 0 24 24" aria-hidden="true">{p}</svg>;
-}
+const categoryIcons: Record<string, IconType> = { diamond: FaGem, shirt: FaTshirt, gift: FaGift, balloons: GiBalloons, book: FaBookOpen, craft: FaPaintBrush };
+function CategoryIcon({ kind }: { kind: string }) { const Icon = categoryIcons[kind] ?? FaShapes; return <Icon aria-hidden="true"/>; }
 
-function ServiceIcon({ kind }: { kind: number }) {
-  const p = [
-    <><path d="M7 8V3h10v5M5 17H3V9h18v8h-2M6 14h12v7H6zM5 12h1m12 0h1"/></>,
-    <><path d="M7 6h11v16H4V9h3zM10 3h11v16M8 12h7m-7 3h7m-7 3h5"/></>,
-    <><path d="M3 17h18l-2 4H5l-2-4Zm3-2L16 3l4 3-10 12m-5-1 3-3m10-8 2 2"/></>,
-    <><rect x="2" y="4" width="20" height="16" rx="1"/><circle cx="8" cy="9" r="2"/><path d="m3 18 6-6 4 3 4-5 4 6"/></>,
-    <><path d="M12 2 4 6v6c0 6 4 9 8 11 4-2 8-5 8-11V6l-8-4Z"/><path d="m12 7 1.5 3 3.5.5-2.5 2.5 1 3L12 14l-3.5 2 1-3L7 10.5l3.5-.5L12 7Z"/></>,
-  ][kind];
-  return <svg viewBox="0 0 24 24" aria-hidden="true">{p}</svg>;
-}
+const serviceIcons = [FaPrint, FaCopy, FaBarcode, FaImage, FaMagic];
+function ServiceIcon({ kind }: { kind: number }) { const Icon = serviceIcons[kind] ?? FaPrint; return <Icon aria-hidden="true"/>; }
 
-function BenefitIcon({ kind }: { kind: number }) {
-  const paths = [
-    <><path d="M2 7h13v11H2zM15 11h4l3 4v3h-7z"/><circle cx="6" cy="20" r="2"/><circle cx="18" cy="20" r="2"/></>,
-    <><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M2 9h20M6 15h5"/></>,
-    <><path d="m12 2 9 4v6c0 6-4 9-9 11-5-2-9-5-9-11V6l9-4Z"/><path d="m8 12 3 3 5-6"/></>,
-    <><path d="M4 13v-2a8 8 0 0 1 16 0v2M4 12H2v6h4v-6H4Zm16 0h2v6h-4v-6h2Zm-1 8c-1 2-3 3-6 3h-2"/></>,
-  ][kind];
-  return <svg viewBox="0 0 24 24" aria-hidden="true">{paths}</svg>;
-}
+const benefitIcons = [FaTruck, FaCreditCard, FaShieldAlt, FaHeadset];
+function BenefitIcon({ kind }: { kind: number }) { const Icon = benefitIcons[kind] ?? FaShieldAlt; return <Icon aria-hidden="true"/>; }
 
-function LineIcon({ kind }: { kind: string }) {
-  const common = { viewBox: "0 0 24 24", "aria-hidden": true as const };
-  if (kind === "home") return <svg {...common}><path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7" /></svg>;
-  if (kind === "grid") return <svg {...common}><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>;
-  if (kind === "tag") return <svg {...common}><path d="m20 13-7 7L3 10V4h6l11 9Z"/><circle cx="7.5" cy="7.5" r="1"/></svg>;
-  if (kind === "star") return <svg {...common}><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9 1.1-6.2L3 9.6l6.2-.9L12 3Z"/></svg>;
-  if (kind === "gift") return <svg {...common}><path d="M12 21V9m0 0c-7 0-8-5-8-5s6-1 8 5Zm0 0c0-7 6-8 8-8s-1 8-8 8Zm-8 3h16M5 13v8m14-8v8"/></svg>;
-  return <svg {...common}><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>;
+const navigationIcons: Record<string, IconType> = { home: FaHome, grid: FaShapes, tag: FaTag, star: FaStar, info: FaInfoCircle };
+function LineIcon({ kind }: { kind: string }) { const Icon = navigationIcons[kind] ?? FaGift; return <Icon aria-hidden="true"/>; }
+
+function SocialIcon({ kind }: { kind: "email" | "instagram" | "whatsapp" }) {
+  const Icon = kind === "email" ? FaEnvelope : kind === "instagram" ? FaInstagram : FaWhatsapp;
+  return <Icon aria-hidden="true"/>;
 }
 
 export default function Home() {
@@ -143,10 +121,10 @@ export default function Home() {
       <footer className={styles.footer} id="nosotros">
         <div><strong>ENTRE LÍNEAS · CONCEPT STORE</strong><p>Un espacio para encontrar cosas bonitas.</p></div>
         <div className={styles.contactLinks} id="contacto" aria-label="Formas de contacto">
-          <a aria-label="Enviar correo a Entre Líneas" href="mailto:entrelineasaj@gmail.com"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v14H3zM3 6l9 7 9-7"/></svg><span>entrelineasaj@gmail.com</span></a>
-          <a aria-label="Instagram de Entre Líneas" href="https://instagram.com/entrelineasaj" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.5 6.5h.01"/></svg><span>@entrelineasaj</span></a>
-          <a aria-label="WhatsApp Jesús Gámez" href="https://wa.me/573022164230" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.3-4.1A8 8 0 1 1 20 11.5Z"/><path d="M9 8c.5 3 2 4.5 5 5l1-1 2 1c-.4 2-1.5 2-2.5 2-3.5-.5-6.5-3.5-7-7 0-1 .5-2 2-2.5l1 2Z"/></svg><span>302 216 4230</span></a>
-          <a aria-label="WhatsApp Alison Matute" href="https://wa.me/573045901788" target="_blank" rel="noreferrer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5a8 8 0 0 1-11.8 7L4 20l1.3-4.1A8 8 0 1 1 20 11.5Z"/><path d="M9 8c.5 3 2 4.5 5 5l1-1 2 1c-.4 2-1.5 2-2.5 2-3.5-.5-6.5-3.5-7-7 0-1 .5-2 2-2.5l1 2Z"/></svg><span>304 590 1788</span></a>
+          <a aria-label="Enviar correo a Entre Líneas" href="mailto:entrelineasaj@gmail.com"><SocialIcon kind="email"/><span>entrelineasaj@gmail.com</span></a>
+          <a aria-label="Instagram de Entre Líneas" href="https://instagram.com/entrelineasaj" target="_blank" rel="noreferrer"><SocialIcon kind="instagram"/><span>@entrelineasaj</span></a>
+          <a aria-label="WhatsApp Jesús Gámez" href="https://wa.me/573022164230" target="_blank" rel="noreferrer"><SocialIcon kind="whatsapp"/><span>302 216 4230</span></a>
+          <a aria-label="WhatsApp Alison Matute" href="https://wa.me/573045901788" target="_blank" rel="noreferrer"><SocialIcon kind="whatsapp"/><span>304 590 1788</span></a>
         </div>
         <span>© 2026 Entre Líneas</span>
       </footer>

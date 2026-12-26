@@ -68,7 +68,7 @@ export default async function AdminProductsPage() {
         .filter((subcategory) => subcategory.parent_id === row.id && subcategory.is_active)
         .map((subcategory) => ({ id: subcategory.id, name: subcategory.name })),
     }))
-    .filter((category) => category.isActive && category.subcategories.length > 0);
+    .filter((category) => category.isActive);
 
   return <ProductManager products={products} categories={categoryOptions} loadError={Boolean(error)} />;
 }

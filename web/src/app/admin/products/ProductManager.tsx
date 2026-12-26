@@ -21,14 +21,14 @@ const initialState: AdminActionState = { message: "", success: false };
 function ProductEditor({ product, categories }: { product: AdminProduct; categories: ProductCategory[] }) {
   const [state, formAction, pending] = useActionState(updateProductAction, initialState);
   const [deleteState, deleteFormAction, deletePending] = useActionState(deleteProductAction, initialState);
-  const initialCategory = categories.find((category) => category.subcategories.some((sub) => sub.id === product.categoryId))?.id ?? categories[0]?.id ?? "";
+  const initialCategory = categories.find((category) => category.id === product.categoryId || category.subcategories.some((sub) => sub.id === product.categoryId))?.id ?? categories[0]?.id ?? "";
   const [parentId, setParentId] = useState(initialCategory);
   return <div className={styles.productEditor}>
     <details><summary>Editar producto</summary><form action={formAction} className={styles.editProductForm}>
       <input type="hidden" name="product_id" value={product.id}/>
       <label>Nombre<input name="name" defaultValue={product.name} required minLength={2} maxLength={120}/></label>
-      <label>Categoría<select name="parent_category_id" value={parentId} onChange={(event) => setParentId(event.target.value)}>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-      <label>Subcategoría<select key={parentId} name="category_id" defaultValue={categories.find((category) => category.id === parentId)?.subcategories.some((sub) => sub.id === product.categoryId) ? product.categoryId : ""} required><option value="" disabled>Elige subcategoría</option>{categories.find((category) => category.id === parentId)?.subcategories.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}</select></label>
+      <fieldset className={styles.categoryFields}><legend>Clasificación del producto</legend><label>Categoría principal<select name="parent_category_id" value={parentId} onChange={(event) => setParentId(event.target.value)}>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+      <label>Subcategoría (opcional)<select key={parentId} name="category_id" defaultValue={categories.find((category) => category.id === parentId)?.subcategories.some((sub) => sub.id === product.categoryId) ? product.categoryId : ""}><option value="">Guardar directamente en {categories.find((category) => category.id === parentId)?.name ?? "la categoría"}</option>{categories.find((category) => category.id === parentId)?.subcategories.map((sub) => <option key={sub.id} value={sub.id}>{sub.name}</option>)}</select></label></fieldset>
       <label>Presentación<input name="variant_label" defaultValue={product.variantLabel} maxLength={100}/></label>
       <label>Precio original (COP)<input type="number" name="price" min="0" step="1" defaultValue={product.price} required/></label>
       <label>Inventario<input type="number" name="stock" min="0" step="1" defaultValue={product.stock} required/></label>
@@ -62,9 +62,11 @@ export function ProductManager({ products, categories, loadError }: { products: 
     <section className={styles.panel} id="crear-producto">
       <div className={styles.panelHeading}><h2>Agregar producto</h2><p>Los cambios se reflejan en el catálogo después de guardar.</p></div>
       {categories.length === 0 ? <p className={styles.error}>No encontramos categorías con subcategorías activas. Crea una subcategoría en el panel antes de registrar el producto.</p> : <form ref={formRef} action={formAction} className={styles.createForm}>
+        <div className={styles.formSection}><h3>1. Datos del producto</h3><p>Empieza por el nombre y la categoría donde aparecerá en la tienda.</p><div className={styles.formGrid}>
         <label>Nombre del producto<input name="name" required minLength={2} maxLength={120} placeholder="Ej. Cuaderno"/></label>
-        <label>Categoría<select name="parent_category_id" required value={selectedCategoryId} onChange={(event) => setSelectedCategoryId(event.target.value)}><option value="" disabled>Selecciona una categoría</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-        <label>Subcategoría<select key={selectedCategoryId} name="category_id" required defaultValue=""><option value="" disabled>Selecciona una subcategoría</option>{(categories.find((category) => category.id === selectedCategoryId)?.subcategories ?? []).map((subcategory) => <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>)}</select></label>
+        <label>Categoría principal<select name="parent_category_id" required value={selectedCategoryId} onChange={(event) => setSelectedCategoryId(event.target.value)}><option value="" disabled>Selecciona una categoría</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+        </div></div>
+        <div className={styles.formSection}><h3>2. Subcategoría</h3><p>Es opcional. Si todavía no existe una subcategoría, el producto se guardará directamente en la categoría principal.</p><label>Subcategoría<select key={selectedCategoryId} name="category_id" defaultValue=""><option value="">Sin subcategoría · {categories.find((category) => category.id === selectedCategoryId)?.name ?? "categoría principal"}</option>{(categories.find((category) => category.id === selectedCategoryId)?.subcategories ?? []).map((subcategory) => <option key={subcategory.id} value={subcategory.id}>{subcategory.name}</option>)}</select></label></div>
         <label>Precio (COP)<input type="number" name="price" required min="0" step="100" placeholder="35000"/></label>
         <label>Unidades disponibles<input type="number" name="stock" required min="0" step="1" defaultValue="0"/></label>
         <label>Presentación o variante<input name="variant_label" maxLength={100} placeholder="Ej. Cuadriculado · 100 hojas"/><small>Opcional. Cada presentación usa su propio precio y stock.</small></label>

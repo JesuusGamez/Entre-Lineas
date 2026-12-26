@@ -6,6 +6,7 @@ import { loadPublicCatalog } from "./actions";
 import type { CatalogProduct } from "./data";
 import { useShopState } from "@/features/shop/ShopStateProvider";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { FaEnvelope, FaInstagram, FaWhatsapp } from "react-icons/fa";
 import styles from "./papeleria.module.css";
 
 const money = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
@@ -90,10 +91,10 @@ export function PapeleriaPage({ onBack, initialSearchQuery = "", initialCategory
         <p className={styles.eyebrow}>¿NECESITAS AYUDA?</p>
         <h2 id="papeleria-contacto">Estamos para ayudarte</h2>
         <div>
-          <a href="mailto:entrelineasaj@gmail.com">entrelineasaj@gmail.com</a>
-          <a href="https://instagram.com/entrelineasaj" target="_blank" rel="noreferrer">Instagram · @entrelineasaj</a>
-          <a href="https://wa.me/573022164230" target="_blank" rel="noreferrer">WhatsApp · 302 216 4230</a>
-          <a href="https://wa.me/573045901788" target="_blank" rel="noreferrer">WhatsApp · 304 590 1788</a>
+          <a href="mailto:entrelineasaj@gmail.com"><FaEnvelope aria-hidden="true"/><span>entrelineasaj@gmail.com</span></a>
+          <a href="https://instagram.com/entrelineasaj" target="_blank" rel="noreferrer"><FaInstagram aria-hidden="true"/><span>@entrelineasaj</span></a>
+          <a href="https://wa.me/573022164230" target="_blank" rel="noreferrer"><FaWhatsapp aria-hidden="true"/><span>302 216 4230</span></a>
+          <a href="https://wa.me/573045901788" target="_blank" rel="noreferrer"><FaWhatsapp aria-hidden="true"/><span>304 590 1788</span></a>
         </div>
       </section>
     </main>
