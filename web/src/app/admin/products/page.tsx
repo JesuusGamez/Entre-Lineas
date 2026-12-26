@@ -26,7 +26,7 @@ export default async function AdminProductsPage() {
   </main>;
 
   const [{ data: rows, error }, { data: categories }, { data: variantRows }] = await Promise.all([
-    supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,image_path,status,category_id,customization_enabled,customization_fields,customization_image_required,categories(name)").order("created_at", { ascending: false }),
+    supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,image_path,status,category_id,customization_enabled,customization_fields,customization_image_required,categories(id,name,slug,parent_id)").order("created_at", { ascending: false }),
     supabase.from("categories").select("id,name,parent_id,is_active").order("sort_order").order("name"),
     supabase.from("product_variants").select("product_id,name,stock").order("sort_order").order("name"),
   ]);
@@ -34,8 +34,10 @@ export default async function AdminProductsPage() {
   const designs = new Map<string, { name: string; stock: number }[]>();
   for (const row of variantRows ?? []) designs.set(row.product_id, [...(designs.get(row.product_id) ?? []), { name: row.name, stock: row.stock }]);
 
+  const categoryMap = new Map((categories ?? []).map((category) => [category.id, category]));
   const products: AdminProduct[] = (rows ?? []).map((row) => {
-    const category = row.categories as unknown as { name: string } | null;
+    const category = row.categories as unknown as { id: string; name: string; parent_id: string | null } | null;
+    const rootCategory = category?.parent_id ? categoryMap.get(category.parent_id) : category;
     const imagePath = row.image_path as string | null;
     return {
       id: row.id,
@@ -50,14 +52,16 @@ export default async function AdminProductsPage() {
       imageUrl: imagePath ? supabase.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl : null,
       status: row.status,
       categoryId: row.category_id,
-      categoryName: category?.name ?? "Papelería",
+      categoryName: category?.name ?? "Sin categoría",
+      rootCategoryId: rootCategory?.id ?? category?.id ?? "",
+      rootCategoryName: rootCategory?.name ?? category?.name ?? "Sin categoría",
       customizationEnabled: Boolean(row.customization_enabled),
       customizationFields: Array.isArray(row.customization_fields) ? row.customization_fields : [],
       customizationImageRequired: Boolean(row.customization_image_required),
       designs: designs.get(row.id) ?? [],
     };
   });
-  const allCategories = (categories ?? []).filter((row) => row.is_active || !(categories ?? []).some((child) => child.parent_id === row.id));
+  const allCategories = categories ?? [];
   const categoryOptions: ProductCategory[] = allCategories
     .filter((row) => !row.parent_id)
     .map((row) => ({
@@ -65,10 +69,9 @@ export default async function AdminProductsPage() {
       name: row.name,
       isActive: row.is_active,
       subcategories: allCategories
-        .filter((subcategory) => subcategory.parent_id === row.id && subcategory.is_active)
-        .map((subcategory) => ({ id: subcategory.id, name: subcategory.name })),
-    }))
-    .filter((category) => category.isActive);
+        .filter((subcategory) => subcategory.parent_id === row.id)
+        .map((subcategory) => ({ id: subcategory.id, name: subcategory.name, isActive: subcategory.is_active })),
+    }));
 
   return <ProductManager products={products} categories={categoryOptions} loadError={Boolean(error)} />;
 }

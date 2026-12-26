@@ -12,3 +12,5 @@
 .designPicker{display:grid;gap:5px;margin:10px 0;color:#e4d2af;font-size:11px}.designPicker select{min-width:0;border:1px solid #50432f;border-radius:7px;padding:8px;background:#171512;color:#f6f1e8}
 
 .contact>div a{display:flex;align-items:center;gap:9px}.contact>div svg{width:19px;height:19px;flex:none;fill:#e3c78e;stroke:none}.contact>div span{color:#e3c78e}
+
+.priceFilters select{border:1px solid #39342b;border-radius:8px;background:#171512;color:#f6f1e8;padding:8px 10px}

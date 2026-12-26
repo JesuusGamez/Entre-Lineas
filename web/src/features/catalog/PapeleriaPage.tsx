@@ -14,6 +14,7 @@ const money = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP
 export function PapeleriaPage({ onBack, initialSearchQuery = "", initialCategorySlug = "", initialOnlyOffers = false, categoryTitle = "Papelería" }: { onBack: () => void; initialSearchQuery?: string; initialCategorySlug?: string; initialOnlyOffers?: boolean; categoryTitle?: string }) {
   const shop = useShopState();
   const [filter, setFilter] = useState("Todo");
+  const [sortOrder, setSortOrder] = useState<"name" | "price-asc" | "price-desc">("name");
   const [minPrice, setMinPrice] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [query, setQuery] = useState(initialSearchQuery);
@@ -57,7 +58,7 @@ export function PapeleriaPage({ onBack, initialSearchQuery = "", initialCategory
     const matchesQuery = !normalizedQuery || [product.name, product.variantLabel, product.description, product.categoryName]
       .some((value) => value.toLocaleLowerCase("es").includes(normalizedQuery));
     return matchesRootCategory && matchesCategory && matchesQuery && matchesMin && matchesMax && (!initialOnlyOffers || product.discountPercent > 0);
-  }), [filter, initialCategorySlug, initialOnlyOffers, products, query, minPrice, maxPrice]);
+  }).sort((a, b) => sortOrder === "price-asc" ? a.price - b.price || a.name.localeCompare(b.name, "es") : sortOrder === "price-desc" ? b.price - a.price || a.name.localeCompare(b.name, "es") : a.name.localeCompare(b.name, "es")), [filter, initialCategorySlug, initialOnlyOffers, products, query, minPrice, maxPrice, sortOrder]);
   const categoryProducts = useMemo(() => products.filter((product) => !initialCategorySlug || product.rootCategorySlug === initialCategorySlug || product.categorySlug === initialCategorySlug), [initialCategorySlug, products]);
   const sections = ["Todo", ...Array.from(new Set(categoryProducts.map((product) => product.categoryName))).sort((a, b) => a.localeCompare(b, "es"))];
 
@@ -72,6 +73,7 @@ export function PapeleriaPage({ onBack, initialSearchQuery = "", initialCategory
         {sections.map((section) => <button className={filter === section ? styles.activeFilter : ""} key={section} type="button" onClick={() => setFilter(section)}>{section}</button>)}
       </div>
       <div className={styles.priceFilters} aria-label="Filtrar por precio">
+        <label>Ordenar por<select aria-label="Ordenar productos" value={sortOrder} onChange={(event) => setSortOrder(event.target.value as "name" | "price-asc" | "price-desc")}><option value="name">Nombre (A–Z)</option><option value="price-asc">Precio: menor a mayor</option><option value="price-desc">Precio: mayor a menor</option></select></label>
         <span>Precio (COP)</span>
         <label>Desde<input aria-label="Precio mínimo" type="number" min="0" value={minPrice} onChange={(event) => setMinPrice(event.target.value)} placeholder="0" /></label>
         <label>Hasta<input aria-label="Precio máximo" type="number" min="0" value={maxPrice} onChange={(event) => setMaxPrice(event.target.value)} placeholder="Sin límite" /></label>

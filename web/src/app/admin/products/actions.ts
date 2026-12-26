@@ -60,7 +60,7 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   const variantLabel = String(formData.get("variant_label") ?? "").trim();
   const designs = parseDesigns(formData);
   const isActive = formData.get("is_active") === "on";
-  const customizationEnabled = formData.get("customization_enabled") === "on";
+  const customizationEnabled = formData.get("customization_enabled") === "yes";
   const customizationFields = String(formData.get("customization_fields") ?? "").split(/\r?\n/).map((field) => field.trim()).filter(Boolean);
   const customizationImageRequired = formData.get("customization_image_required") === "on";
   const imageEntry = formData.get("image_file");
@@ -323,7 +323,7 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   const discountPercent = formData.has("discount_percent") ? Number(formData.get("discount_percent")) : null;
   const stock = Number(formData.get("stock"));
   const status = String(formData.get("status") ?? "");
-  const customizationEnabled = formData.get("customization_enabled") === "on";
+  const customizationEnabled = formData.get("customization_enabled") === "yes";
   const customizationFields = String(formData.get("customization_fields") ?? "").split(/\r?\n/).map((field) => field.trim()).filter(Boolean);
   const customizationImageRequired = formData.get("customization_image_required") === "on";
   if (!productId || name.length < 2 || name.length > 120 || description.length > 1000 || variantLabel.length > 100 || !parentCategoryId || !Number.isFinite(price) || price < 0) return failure("Revisa el nombre, categoría, descripción y precio del producto.");
@@ -333,7 +333,7 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   if (customizationFields.length > 8 || customizationFields.some((field) => field.length > 60)) return failure("Usa hasta ocho preguntas de personalización, de máximo 60 caracteres cada una.");
   if (!["active", "draft", "archived"].includes(status)) return failure("Elige un estado válido.");
   const { data: rootCategory } = await supabase.from("categories").select("id,parent_id,is_active").eq("id", parentCategoryId).maybeSingle();
-  if (!rootCategory || rootCategory.parent_id || !rootCategory.is_active) return failure("Selecciona una categoría principal disponible.");
+  if (!rootCategory || rootCategory.parent_id) return failure("Selecciona una categoría principal válida.");
   let categoryId = parentCategoryId;
   if (subcategoryId) {
     const { data: category } = await supabase.from("categories").select("id").eq("id", subcategoryId).eq("parent_id", parentCategoryId).eq("is_active", true).maybeSingle();
