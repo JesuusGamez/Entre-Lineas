@@ -1,0 +1,25 @@
+.page{max-width:1150px;margin:0 auto;padding:28px clamp(16px,4vw,48px) 70px;color:#f6f1e8}
+.back{display:inline-block;color:#f2d9a6;text-decoration:none;font-size:13px;margin-bottom:24px}
+.layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(22px,4vw,55px);align-items:start}
+.gallery,.info{min-width:0}
+.mainImage{position:relative;display:grid;place-items:center;aspect-ratio:1/1;border:1px solid #51432e;border-radius:17px;overflow:hidden;background:radial-gradient(ellipse,#443421,#191612);color:#f2d9a6}
+.mainImage img{object-fit:contain}
+.galleryControls,.thumbnails,.actions{display:flex;align-items:center;gap:10px;margin-top:12px}
+.galleryControls{justify-content:center;color:#d8c8ac;font-size:12px}
+.galleryControls button,.thumbnails button,.favorite{border:1px solid #665236;background:#211b13;color:#f2d9a6;border-radius:9px;cursor:pointer;padding:8px 12px}
+.thumbnails{overflow:auto;padding:3px}
+.thumbnails button{position:relative;flex:none;width:64px;height:64px;padding:0;overflow:hidden}
+.thumbnails button[aria-pressed=true]{outline:2px solid #dcaf62}
+.thumbnails img{object-fit:cover}
+.eyebrow{font-size:11px;letter-spacing:.15em;text-transform:uppercase;color:#dcaf62}
+.info h1{font:500 clamp(30px,4vw,48px)/1.1 Georgia,serif;margin:12px 0}
+.info h2{font:500 21px Georgia,serif;margin:20px 0 8px}
+.info p{line-height:1.6;color:#c6bbab}
+.info .price{font-size:clamp(24px,3vw,34px);font-weight:600;color:#f2d9a6;margin:12px 0}
+.original{font-size:13px}
+.design{display:grid;gap:7px;color:#e4cfaa;font-size:13px}
+.design select{padding:10px;border:1px solid #665236;border-radius:8px;background:#171512;color:#f6f1e8}
+.actions{flex-wrap:wrap;margin:20px 0}
+.actions button:first-child{border:0;border-radius:99px;padding:12px 20px;background:linear-gradient(110deg,#f0cf8a,#cb9749);color:#21170b;font-weight:700;cursor:pointer}
+.actions button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}.page{padding-top:18px}}

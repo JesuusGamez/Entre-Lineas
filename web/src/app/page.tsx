@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { PapeleriaPage } from "@/features/catalog/PapeleriaPage";
 import { loadActiveHomeCategories, loadAvailableCategories, loadHomeSlides, type HomeCategory, type HomeSlide, type MenuCategory } from "@/features/catalog/actions";
@@ -45,6 +46,7 @@ function SocialIcon({ kind }: { kind: "email" | "instagram" | "whatsapp" }) {
 }
 
 export default function Home() {
+  const router = useRouter();
   const [activeSlide, setActiveSlide] = useState(0);
   const [showPaper, setShowPaper] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -94,7 +96,7 @@ export default function Home() {
         <a className={!showPaper ? styles.selected : ""} href="#inicio" onClick={(event) => { if (showPaper) { event.preventDefault(); setShowPaper(false); setOffersOnly(false); setSelectedCategory(""); } }}><LineIcon kind="home"/><span>Inicio</span></a>
         <div className={styles.navMenu}>
           <button className={showPaper && !offersOnly && selectedCategory ? styles.navCategorySelected : ""} type="button" aria-expanded={menuOpen} aria-haspopup="true" onClick={() => setMenuOpen((open) => !open)}><LineIcon kind="grid"/><span>Categorías⌄</span></button>
-          {menuOpen && <div className={styles.categoryDropdown} role="menu"><strong>Explora categorías</strong>{availableCategories.map((category) => <button role="menuitem" type="button" key={category.slug} onClick={() => { setSelectedCategory(category.slug); setSelectedCategoryName(category.name); setActiveSearch(""); setOffersOnly(false); setShowPaper(true); setMenuOpen(false); }}>{category.name}<span>→</span></button>)}{availableCategories.length === 0 && <small>Cargando categorías disponibles…</small>}</div>}
+          {menuOpen && <div className={styles.categoryDropdown} role="menu"><strong>Explora categorías</strong>{availableCategories.map((category) => <button role="menuitem" type="button" key={category.slug} onClick={() => { setMenuOpen(false); router.push(`/catalogo/${encodeURIComponent(category.slug)}`); }}>{category.name}<span>→</span></button>)}{availableCategories.length === 0 && <small>Cargando categorías disponibles…</small>}</div>}
         </div>
         <a href="#servicios" onClick={(event) => { if (showPaper) { event.preventDefault(); setShowPaper(false); } }}><LineIcon kind="tag"/><span>Servicios</span></a>
         <a className={offersOnly ? styles.selected : ""} href="#ofertas" onClick={(event) => { event.preventDefault(); setSelectedCategory(""); setSelectedCategoryName("Ofertas"); setActiveSearch(""); setOffersOnly(true); setMenuOpen(false); setShowPaper(true); }}><LineIcon kind="star"/><span>Ofertas</span></a>
@@ -112,7 +114,7 @@ export default function Home() {
       </section>
 
       <section className={styles.section} id="categorias"><div className={styles.sectionHead}><h2>Explora nuestras categorías</h2><a href="#categorias">Ver todas <span>→</span></a></div>
-        <div className={styles.categories}>{(activeHomeCategories ?? categories.map((category) => ({ slug: category.slug, name: category.label, is_active: !category.soon, image_url: null, icon_key: category.slug === "papeleria" ? "book" : "generic" }))).map((category) => { const isSoon = !category.is_active; const fallbackImage = categories.find((known) => known.slug === category.slug)?.image ?? "category-stationery-clean.jpg"; const image = category.image_url ? `url('${category.image_url}')` : `url('/images/${fallbackImage}')`; return <a className={styles.category} key={category.slug} href="#categorias" onClick={(event) => { event.preventDefault(); if (isSoon) { setCategoryNotice(`${category.name} estará disponible próximamente.`); return; } setCategoryNotice(""); setSelectedCategory(category.slug); setSelectedCategoryName(category.name); setOffersOnly(false); setActiveSearch(""); setShowPaper(true); window.scrollTo({ top: 0, behavior: "smooth" }); }} style={{ backgroundImage: `linear-gradient(0deg,#090807 0%,#090807b8 26%,transparent 82%),${image}` }}>
+        <div className={styles.categories}>{(activeHomeCategories ?? categories.map((category) => ({ slug: category.slug, name: category.label, is_active: !category.soon, image_url: null, icon_key: category.slug === "papeleria" ? "book" : "generic" }))).map((category) => { const isSoon = !category.is_active; const fallbackImage = categories.find((known) => known.slug === category.slug)?.image ?? "category-stationery-clean.jpg"; const image = category.image_url ? `url('${category.image_url}')` : `url('/images/${fallbackImage}')`; return <a className={styles.category} key={category.slug} href={`/catalogo/${encodeURIComponent(category.slug)}`} onClick={(event) => { if (isSoon) { event.preventDefault(); setCategoryNotice(`${category.name} estará disponible próximamente.`); return; } setCategoryNotice(""); }} style={{ backgroundImage: `linear-gradient(0deg,#090807 0%,#090807b8 26%,transparent 82%),${image}` }}>
           <span className={styles.categoryIcon}><CategoryIcon kind={category.icon_key} /></span><span className={styles.categoryCopy}>{isSoon && <small>Próximamente</small>}<strong>{category.name}</strong></span><span className={styles.chevron} aria-hidden="true">›</span>
         </a>; })}</div>
       </section>

@@ -15,12 +15,34 @@ export type CatalogProduct = {
   categoryName: string;
   categorySlug: string;
   rootCategorySlug: string | null;
+  secondaryCategorySlug?: string | null;
+  secondaryCategoryName?: string | null;
+  subcategorySlug?: string | null;
+  subcategoryName?: string | null;
   imageUrl: string | null;
   customizationEnabled: boolean;
   customizationFields: string[];
   customizationImageRequired: boolean;
   designs: { id: string; name: string; stock: number; imageUrl: string | null }[];
 };
+
+export type CatalogCategory = { id: string; name: string; slug: string; parent_id: string | null };
+
+export async function getCatalogCategories(): Promise<CatalogCategory[]> {
+  const config = getSupabaseConfig();
+  if (!config) return [];
+  return getCachedCatalogCategories(config.url, config.publishableKey);
+}
+
+async function getCachedCatalogCategories(url: string, key: string): Promise<CatalogCategory[]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("catalog");
+  const client = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data, error } = await client.from("categories").select("id,name,slug,parent_id").eq("is_active", true).order("sort_order").order("name");
+  if (error) throw new Error("No se pudieron cargar las categorías.");
+  return data ?? [];
+}
 
 export async function getCatalogProducts(): Promise<CatalogProduct[] | null> {
   const config = getSupabaseConfig();
@@ -53,7 +75,7 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
     designsByProduct.set(variant.product_id, [...(designsByProduct.get(variant.product_id) ?? []), { id: variant.id, name: variant.name, stock: Number(variant.stock), imageUrl: variant.image_path ? supabase.storage.from("product-images").getPublicUrl(variant.image_path).data.publicUrl : null }]);
   }
 
-  const { data: categoryRows, error: categoryError } = await supabase.from("categories").select("id,slug,parent_id,discount_percent,is_active");
+  const { data: categoryRows, error: categoryError } = await supabase.from("categories").select("id,name,slug,parent_id,discount_percent,is_active");
   if (categoryError) throw new Error(`No se pudo cargar la organización del catálogo: ${categoryError.message}`);
   const categoryMap = new Map((categoryRows ?? []).map((category) => [category.id, category]));
   const productCategories = new Map((data ?? []).map((row) => [row.id, row.categories as unknown as { id: string; parent_id: string | null; is_active: boolean }]));
@@ -81,6 +103,10 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
       categoryName: category.name,
       categorySlug: category.slug,
       rootCategorySlug: root?.slug ?? category.slug,
+      secondaryCategorySlug: category.parent_id ? (secondary?.parent_id ? secondary.slug : category.slug) : null,
+      secondaryCategoryName: category.parent_id ? (secondary?.parent_id ? secondary.name : category.name) : null,
+      subcategorySlug: secondary?.parent_id ? category.slug : null,
+      subcategoryName: secondary?.parent_id ? category.name : null,
       imageUrl,
       customizationEnabled: Boolean(row.customization_enabled),
       customizationFields: Array.isArray(row.customization_fields) ? row.customization_fields : [],

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useShopState } from "./ShopStateProvider";
 import { cancelOrderAction, loadDeliveryZones, reportTransferAction, submitStoreOrder, type DeliveryZone } from "./actions";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { DeliveryZonePicker } from "./DeliveryZonePicker";
 import styles from "./shop.module.css";
 
 const money = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
@@ -114,7 +115,7 @@ export function CartPage() {
         <label>Nombre completo<input name="customerName" value={customerName} onChange={(event) => setCustomerName(event.target.value)} required minLength={2} maxLength={120} autoComplete="name" disabled={authStatus !== "signed-in"} /></label>
         <label>Teléfono de contacto<input name="customerPhone" value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} required minLength={7} maxLength={30} autoComplete="tel" disabled={authStatus !== "signed-in"} /></label>
         <label>Dirección de entrega<input name="address" value={address} onChange={(event) => setAddress(event.target.value)} required minLength={5} maxLength={500} autoComplete="street-address" disabled={authStatus !== "signed-in"} /></label>
-        <label>Zona de entrega<select name="zoneId" required defaultValue=""><option value="" disabled>{zones.length ? "Selecciona tu zona" : "Zonas aún no configuradas"}</option>{zones.map((zone) => <option key={zone.id} value={zone.id}>{zone.name} · {money.format(zone.fee)}</option>)}</select><small>Elige la zona en cada compra para confirmar la tarifa vigente de domicilio.</small></label>
+        <DeliveryZonePicker zones={zones}/>
         <fieldset><legend>Forma de pago</legend><label><input type="radio" name="payment" checked={paymentMethod === "cash_on_delivery"} onChange={() => setPaymentMethod("cash_on_delivery")} /> Contraentrega</label><label><input type="radio" name="payment" checked={paymentMethod === "breb_transfer"} onChange={() => setPaymentMethod("breb_transfer")} /> Transferencia manual por Bre-B</label></fieldset>
         {paymentMethod === "breb_transfer" ? <p className={styles.checkoutNote}>La transferencia queda pendiente de verificación. Te mostraremos las llaves Bre-B al registrar el pedido. PSE todavía no está disponible.</p> : <p className={styles.checkoutNote}>El domicilio se suma según la zona seleccionada y se paga al recibir.</p>}
         {message && <p className={styles.checkoutError} role="alert">{message}{message.includes("Inicia sesión") ? <> <Link href="/auth">Iniciar sesión</Link></> : null}</p>}

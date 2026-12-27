@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useActionState, useMemo, useRef, useState } from "react";
 import { createProductAction, deleteProductAction, updateProductAction, type AdminActionState } from "./actions";
+import { takeGalleryFiles, uploadGalleryFiles } from "./gallery-upload";
 import styles from "./admin.module.css";
 
 export type ProductCategory = { id: string; name: string; isActive: boolean; subcategories: ProductCategory[] };
@@ -15,11 +17,23 @@ export type AdminProduct = {
   categoryId: string; categoryName: string; rootCategoryId: string; rootCategoryName: string; secondaryCategoryId: string | null; secondaryCategoryName: string | null; categoryPath: string;
   customizationEnabled: boolean; customizationFields: string[]; customizationImageRequired: boolean;
   designs: { name: string; stock: number }[];
+  gallery: { path: string; url: string }[];
 };
 const initialState: AdminActionState = { message: "", success: false };
 
 function ProductEditor({ product, categories }: { product: AdminProduct; categories: ProductCategory[] }) {
-  const [state, formAction, pending] = useActionState(updateProductAction, initialState);
+  const router = useRouter();
+  const [state, formAction, pending] = useActionState(async (previous: AdminActionState, formData: FormData) => {
+    const gallery = takeGalleryFiles(formData);
+    if (gallery.error) return { success: false, message: gallery.error };
+    const result = await updateProductAction(previous, formData);
+    if (result.success) {
+      const error = await uploadGalleryFiles(product.id, gallery.files);
+      router.refresh();
+      if (error) return { success: false, message: error };
+    }
+    return result;
+  }, initialState);
   const [deleteState, deleteFormAction, deletePending] = useActionState(deleteProductAction, initialState);
   const [parentId, setParentId] = useState(product.rootCategoryId || categories[0]?.id || "");
   const [secondaryId, setSecondaryId] = useState(product.secondaryCategoryId ?? "");
@@ -46,6 +60,8 @@ function ProductEditor({ product, categories }: { product: AdminProduct; categor
       <fieldset className={`${styles.choiceFieldset} ${styles.fullField}`}><legend>¿Es personalizable?</legend><label><input type="radio" name="customization_enabled" value="yes" checked={customizable} onChange={() => setCustomizable(true)}/> Sí</label><label><input type="radio" name="customization_enabled" value="no" checked={!customizable} onChange={() => setCustomizable(false)}/> No</label></fieldset>
       {customizable && <><label className={styles.fullField}>Datos que debe indicar, uno por línea<textarea name="customization_fields" defaultValue={product.customizationFields.join("\n")} maxLength={500} rows={3} placeholder="Talla\nTexto para imprimir"/><small>Opcional · hasta 8 indicaciones.</small></label><label className={`${styles.checkLabel} ${styles.fullField}`}><input type="checkbox" name="customization_image_required" defaultChecked={product.customizationImageRequired}/> Solicitar imagen o referencia del cliente</label></>}
       <label className={styles.fullField}>Cambiar foto<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"/><small>Opcional · JPG, PNG o WebP · máximo 4 MB</small></label>
+      <label className={styles.fullField}>Añadir fotos a la galería<input type="file" name="gallery_images" accept="image/jpeg,image/png,image/webp" multiple/><small>Hasta 12 fotos adicionales por operación.</small></label>
+      {product.gallery.map((photo) => <label className={`${styles.checkLabel} ${styles.fullField}`} key={photo.path}><input type="checkbox" name="remove_gallery" value={photo.path}/> Quitar foto de la galería <Image src={photo.url} alt="Foto de galería" width={44} height={44} unoptimized/></label>)}
       <div className={styles.editButtons}><button type="submit" disabled={pending}>{pending ? "Guardando…" : "Guardar cambios"}</button>{state.message && <small className={state.success ? styles.success : styles.error} role="status">{state.message}</small>}</div>
     </form></details>
     <form action={deleteFormAction} className={styles.deleteProductForm} onSubmit={(event) => { if (!window.confirm(`¿Eliminar por completo “${product.name}”? Los datos históricos de pedidos se conservarán.`)) event.preventDefault(); }}><input type="hidden" name="product_id" value={product.id}/><button type="submit" disabled={deletePending}>{deletePending ? "Eliminando…" : "Eliminar definitivamente"}</button>{deleteState.message && <small className={deleteState.success ? styles.success : styles.error} role="status">{deleteState.message}</small>}</form>
@@ -53,17 +69,23 @@ function ProductEditor({ product, categories }: { product: AdminProduct; categor
 }
 
 export function ProductManager({ products, categories, loadError }: { products: AdminProduct[]; categories: ProductCategory[]; loadError: boolean }) {
+  const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
   const activeCategories = categories.filter((category) => category.isActive);
   const [selectedCategoryId, setSelectedCategoryId] = useState(activeCategories[0]?.id ?? "");
   const [customizable, setCustomizable] = useState(false);
   const [hasVariants, setHasVariants] = useState(false);
   const [state, formAction, pending] = useActionState(async (previousState: AdminActionState, formData: FormData) => {
+    const gallery = takeGalleryFiles(formData);
+    if (gallery.error) return { success: false, message: gallery.error };
     const nextState = await createProductAction(previousState, formData);
     if (nextState.success) {
+      const error = nextState.productId ? await uploadGalleryFiles(nextState.productId, gallery.files) : "";
       formRef.current?.reset();
       setCustomizable(false);
       setHasVariants(false);
+      router.refresh();
+      if (error) return { success: false, message: error };
     }
     return nextState;
   }, initialState);
@@ -115,6 +137,7 @@ export function ProductManager({ products, categories, loadError }: { products: 
         <fieldset className={`${styles.choiceFieldset} ${styles.wide}`}><legend>¿El producto es personalizable?</legend><label><input type="radio" name="customization_enabled" value="yes" checked={customizable} onChange={() => setCustomizable(true)}/> Sí</label><label><input type="radio" name="customization_enabled" value="no" checked={!customizable} onChange={() => setCustomizable(false)}/> No</label></fieldset>
         {customizable && <><label className={styles.wide}>Datos que debe indicar el cliente, uno por línea<textarea name="customization_fields" maxLength={500} rows={3} placeholder="Talla\nIdea o texto que quiere estampar"/><small>Opcional · hasta 8 indicaciones. Ejemplos: talla, color, mensaje o tipo de acabado.</small></label><label className={`${styles.checkLabel} ${styles.wide}`}><input type="checkbox" name="customization_image_required"/><span>Solicitar una imagen o foto de referencia (máximo 5 MB)</span></label></>}
         <label className={styles.wide}>Foto del producto<input type="file" name="image_file" accept="image/jpeg,image/png,image/webp"/><small>Opcional · JPG, PNG o WebP · máximo 4 MB</small></label>
+        <label className={styles.wide}>Fotos adicionales para la galería<input type="file" name="gallery_images" accept="image/jpeg,image/png,image/webp" multiple/><small>Opcional · hasta 12 fotos JPG, PNG o WebP de máximo 4 MB cada una.</small></label>
         <label className={`${styles.checkLabel} ${styles.wide}`}><input type="checkbox" name="is_active" defaultChecked/><span>Publicar al guardar</span></label>
         <div className={styles.formFooter}><button type="submit" className={styles.primary} disabled={pending}>{pending ? "Guardando producto…" : "Agregar producto"}</button>{state.message && <p className={state.success ? styles.success : styles.error} role="status">{state.message}</p>}</div>
       </form>}

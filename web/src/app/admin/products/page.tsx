@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSupabaseConfig } from "@/lib/supabase/config";
+import { getProductGallery } from "@/features/catalog/gallery";
 import { ProductManager, type AdminProduct, type ProductCategory } from "./ProductManager";
 import styles from "./admin.module.css";
 
@@ -35,6 +36,7 @@ export default async function AdminProductsPage() {
   for (const row of variantRows ?? []) designs.set(row.product_id, [...(designs.get(row.product_id) ?? []), { name: row.name, stock: row.stock }]);
 
   const categoryMap = new Map((categories ?? []).map((category) => [category.id, category]));
+  const galleries = new Map(await Promise.all((rows ?? []).map(async (row) => [row.id, await getProductGallery(row.id)] as const)));
   const products: AdminProduct[] = (rows ?? []).map((row) => {
     const category = row.categories as unknown as { id: string; name: string; parent_id: string | null } | null;
     const immediateParent = category?.parent_id ? categoryMap.get(category.parent_id) : null;
@@ -68,6 +70,7 @@ export default async function AdminProductsPage() {
       customizationFields: Array.isArray(row.customization_fields) ? row.customization_fields : [],
       customizationImageRequired: Boolean(row.customization_image_required),
       designs: designs.get(row.id) ?? [],
+      gallery: galleries.get(row.id) ?? [],
     };
   });
   const allCategories = categories ?? [];

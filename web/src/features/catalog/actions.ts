@@ -1,17 +1,17 @@
 "use server";
 
-import { getCatalogProducts } from "./data";
+import { getCatalogCategories, getCatalogProducts } from "./data";
 import { createClient } from "@supabase/supabase-js";
 import { cacheLife, cacheTag } from "next/cache";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 
 export async function loadPublicCatalog() {
   try {
-    const products = await getCatalogProducts();
-    if (!products) return { configured: false, products: [] };
-    return { configured: true, products };
+    const [products, categories] = await Promise.all([getCatalogProducts(), getCatalogCategories()]);
+    if (!products) return { configured: false, products: [], categories: [] };
+    return { configured: true, products, categories };
   } catch {
-    return { configured: false, products: [] };
+    return { configured: false, products: [], categories: [] };
   }
 }
 
