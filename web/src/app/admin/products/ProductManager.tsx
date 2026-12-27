@@ -17,7 +17,7 @@ export type AdminProduct = {
   stock: number; unlimitedStock: boolean; imagePath: string | null; imageUrl: string | null; status: string;
   categoryId: string; categoryName: string; rootCategoryId: string; rootCategoryName: string; secondaryCategoryId: string | null; secondaryCategoryName: string | null; categoryPath: string;
   customizationEnabled: boolean; customizationFields: string[]; customizationImageRequired: boolean;
-  designs: { name: string; stock: number }[];
+  designs: { name: string; stock: number; price?: number | null }[];
   gallery: { path: string; url: string }[];
 };
 const initialState: AdminActionState = { message: "", success: false };
@@ -56,7 +56,7 @@ function ProductEditor({ product, categories }: { product: AdminProduct; categor
       <StockMode unlimited={unlimited} onChange={setUnlimited}/>
       {hasVariants || unlimited ? <input type="hidden" name="stock" value={product.stock}/> : <label>Inventario<input type="number" name="stock" min="0" step="1" defaultValue={product.stock} required/></label>}
       <fieldset className={`${styles.choiceFieldset} ${styles.fullField}`}><legend>¿Tiene variantes o diseños?</legend><label><input type="radio" name="has_variants" value="yes" checked={hasVariants} onChange={() => setHasVariants(true)}/> Sí</label><label><input type="radio" name="has_variants" value="no" checked={!hasVariants} onChange={() => setHasVariants(false)}/> No</label></fieldset>
-      {hasVariants && <><label className={styles.fullField}>Variantes e inventario, una por línea<textarea name="designs" defaultValue={product.designs.map((design) => `${design.name} | ${design.stock}`).join("\n")} rows={4} placeholder="Dorado | 5\nPlateado | 3"/><small>{unlimited ? "Escribe un nombre por línea o Variante | unidades para conservar cantidades futuras." : "Escribe Variante | unidades. Cada variante lleva su inventario independiente."}</small></label>
+      {hasVariants && <><label className={styles.fullField}>Variantes e inventario, una por línea<textarea name="designs" defaultValue={product.designs.map((design) => `${design.name} | ${design.stock}${design.price == null ? "" : ` | ${design.price}`}`).join("\n")} rows={4} placeholder="Dorado | 5\nPlateado | 3"/><small>{unlimited ? "Escribe un nombre por línea o Variante | unidades para conservar cantidades futuras." : "Escribe Variante | unidades. Puedes añadir un precio propio: Variante | unidades | precio. Si lo omites, se usa el precio del producto."}</small></label>
       <label className={styles.fullField}>Fotos de variantes<input type="file" name="design_images" accept="image/jpeg,image/png,image/webp" multiple/><small>Opcional · JPG, PNG o WebP · máximo 4 MB cada una.</small></label></>}
       <label>Visibilidad<select name="status" defaultValue={product.status}><option value="active">Publicado</option><option value="draft">Borrador</option><option value="archived">Archivado</option></select></label>
       <label className={styles.fullField}>Descripción<textarea name="description" defaultValue={product.description} maxLength={1000} rows={3}/></label>
@@ -137,7 +137,7 @@ export function ProductManager({ products, categories, loadError }: { products: 
         {hasVariants || unlimited ? <input type="hidden" name="stock" value="0"/> : <label>Unidades disponibles<input type="number" name="stock" required min="0" step="1" defaultValue="0"/></label>}
         <label>Presentación o variante<input name="variant_label" maxLength={100} placeholder="Ej. Cuadriculado · 100 hojas"/><small>Opcional. Cada presentación usa su propio precio y stock.</small></label>
         <fieldset className={`${styles.choiceFieldset} ${styles.wide}`}><legend>¿Tiene variantes o diseños?</legend><label><input type="radio" name="has_variants" value="yes" checked={hasVariants} onChange={() => setHasVariants(true)}/> Sí</label><label><input type="radio" name="has_variants" value="no" checked={!hasVariants} onChange={() => setHasVariants(false)}/> No</label></fieldset>
-        {hasVariants && <><label className={styles.wide}>Variantes e inventario, una por línea<textarea name="designs" rows={4} placeholder="Dorado | 5\nPlateado | 3"/><small>Escribe Variante | unidades. Cada una tiene inventario independiente.</small></label>
+        {hasVariants && <><label className={styles.wide}>Variantes e inventario, una por línea<textarea name="designs" rows={4} placeholder="Dorado | 5\nPlateado | 3"/><small>Escribe Variante | unidades | precio opcional.</small></label>
         <label className={styles.wide}>Fotos de las variantes<input type="file" name="design_images" accept="image/jpeg,image/png,image/webp" multiple/><small>Se asignan en orden a las primeras variantes de la lista. Máximo 4 MB por foto.</small></label></>}
         <label className={styles.wide}>Descripción<textarea name="description" maxLength={1000} rows={3} placeholder="Describe brevemente el producto"/></label>
         <fieldset className={`${styles.choiceFieldset} ${styles.wide}`}><legend>¿El producto es personalizable?</legend><label><input type="radio" name="customization_enabled" value="yes" checked={customizable} onChange={() => setCustomizable(true)}/> Sí</label><label><input type="radio" name="customization_enabled" value="no" checked={!customizable} onChange={() => setCustomizable(false)}/> No</label></fieldset>

@@ -24,7 +24,7 @@ export type CatalogProduct = {
   customizationEnabled: boolean;
   customizationFields: string[];
   customizationImageRequired: boolean;
-  designs: { id: string; name: string; stock: number; imageUrl: string | null }[];
+  designs: { id: string; name: string; stock: number; price: number | null; imageUrl: string | null }[];
 };
 
 export type CatalogCategory = { id: string; name: string; slug: string; parent_id: string | null };
@@ -69,11 +69,11 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
 
   if (error) throw new Error(`No se pudo cargar el catálogo: ${error.message}`);
 
-  const productIds = (data ?? []).map((row) => row.id);
-  const { data: variants } = productIds.length ? await supabase.from("product_variants").select("id,product_id,name,stock,image_path,is_active,sort_order").in("product_id", productIds).eq("is_active", true).order("sort_order").order("name") : { data: [] };
-  const designsByProduct = new Map<string, { id: string; name: string; stock: number; imageUrl: string | null }[]>();
+  const { data: variants, error: variantError } = await supabase.from("product_variants").select("id,product_id,name,stock,price,image_path,is_active,sort_order").eq("is_active", true).order("sort_order").order("name");
+  if (variantError) throw new Error("No se pudieron cargar las variantes del catálogo.");
+  const designsByProduct = new Map<string, { id: string; name: string; stock: number; price: number | null; imageUrl: string | null }[]>();
   for (const variant of variants ?? []) {
-    designsByProduct.set(variant.product_id, [...(designsByProduct.get(variant.product_id) ?? []), { id: variant.id, name: variant.name, stock: Number(variant.stock), imageUrl: variant.image_path ? supabase.storage.from("product-images").getPublicUrl(variant.image_path).data.publicUrl : null }]);
+    designsByProduct.set(variant.product_id, [...(designsByProduct.get(variant.product_id) ?? []), { id: variant.id, name: variant.name, stock: Number(variant.stock), price: variant.price == null ? null : Number(variant.price), imageUrl: variant.image_path ? supabase.storage.from("product-images").getPublicUrl(variant.image_path).data.publicUrl : null }]);
   }
 
   const { data: categoryRows, error: categoryError } = await supabase.from("categories").select("id,name,slug,parent_id,discount_percent,is_active");

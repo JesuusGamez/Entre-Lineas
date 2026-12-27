@@ -18,6 +18,8 @@ export function ProductDetail({ product, gallery, backCategory }: { product: Cat
   const [imageIndex, setImageIndex] = useState(0);
   const [message, setMessage] = useState("");
   const available = design ? design.stock : product.stock;
+  const originalPrice = design?.price ?? product.originalPrice;
+  const price = Math.round(originalPrice * (1 - product.discountPercent / 100));
   const backHref = backCategory ? `/catalogo/${encodeURIComponent(backCategory)}` : "/#categorias";
 
   async function addToCart() {
@@ -49,8 +51,8 @@ export function ProductDetail({ product, gallery, backCategory }: { product: Cat
       </section>
       <section className={styles.info}>
         <p className={styles.eyebrow}>{product.categoryName}</p><h1>{product.name}</h1>
-        {product.discountPercent > 0 && <p className={styles.original}><del>{money.format(product.originalPrice)}</del> · {product.discountPercent}% de descuento</p>}
-        <p className={styles.price}>{money.format(product.price)}</p>
+        {product.discountPercent > 0 && <p className={styles.original}><del>{money.format(originalPrice)}</del> · {product.discountPercent}% de descuento</p>}
+        <p className={styles.price}>{money.format(price)}</p>
         {product.description && <div><h2>Descripción</h2><p>{product.description}</p></div>}
         {product.variantLabel && <p>Presentación · {product.variantLabel}</p>}
         {product.designs.length > 0 && <label className={styles.design}>Variante o diseño<select value={designId} onChange={(event) => selectDesign(event.target.value)}>{product.designs.map((item) => <option key={item.id} value={item.id} disabled={!product.unlimitedStock && item.stock < 1}>{item.name}{product.unlimitedStock ? " · Al pedido" : item.stock < 1 ? " · Agotado" : ` · ${item.stock} disponibles`}</option>)}</select></label>}

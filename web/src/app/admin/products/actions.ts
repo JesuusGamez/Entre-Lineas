@@ -25,8 +25,8 @@ function slugify(value: string) {
 function parseDesigns(formData: FormData) {
   const raw = String(formData.get("designs") ?? "");
   return raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
-    const [name, stockText] = line.split("|").map((part) => part.trim());
-    return { name: name ?? "", stock: stockText === undefined && formData.get("stock_mode") === "unlimited" ? 0 : Number(stockText) };
+    const [name, stockText, priceText] = line.split("|").map((part) => part.trim());
+    return { name: name ?? "", stock: stockText === undefined && formData.get("stock_mode") === "unlimited" ? 0 : Number(stockText), price: priceText ? Number(priceText) : null };
   });
 }
 
@@ -76,7 +76,7 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   if (!Number.isInteger(stock) || stock < 0) return failure("La cantidad disponible debe ser un número entero igual o mayor que cero.");
   if (description.length > 1000 || variantLabel.length > 100) return failure("La descripción o presentación supera el límite permitido.");
   if (hasVariants && designs.length === 0) return failure("Agrega al menos una variante e indica cuántas unidades tienes de cada una.");
-  if (designs.length > 20 || designs.some((design) => !design.name || design.name.length > 100 || !Number.isInteger(design.stock) || design.stock < 0) || new Set(designs.map((design) => design.name.toLocaleLowerCase("es"))).size !== designs.length) return failure("Revisa los diseños: escribe uno por línea como “Azul | 5”, con nombre único e inventario entero.");
+  if (designs.length > 20 || designs.some((design) => !design.name || design.name.length > 100 || !Number.isInteger(design.stock) || design.stock < 0 || (design.price !== null && (!Number.isFinite(design.price) || design.price < 0 || !Number.isInteger(design.price)))) || new Set(designs.map((design) => design.name.toLocaleLowerCase("es"))).size !== designs.length) return failure("Revisa los diseños: escribe uno por línea como “Azul | 5”, con nombre único e inventario entero.");
   if (customizationFields.length > 8 || customizationFields.some((field) => field.length > 60)) return failure("Usa hasta ocho preguntas de personalización, de máximo 60 caracteres cada una.");
   if (!customizationEnabled && (customizationFields.length || customizationImageRequired)) return failure("Activa la personalización antes de configurar sus requisitos.");
 
@@ -164,7 +164,7 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   if (designs.length) {
     const uploaded = await uploadDesignImages(supabase, formData);
     if (uploaded.error) { await supabase.from("products").delete().eq("id", insertedProduct.id); return failure(uploaded.error); }
-    const { error: variantError } = await supabase.from("product_variants").insert(designs.map((design, index) => ({ product_id: insertedProduct.id, name: design.name, stock: design.stock, image_path: uploaded.paths[index] ?? null, sort_order: index })));
+    const { error: variantError } = await supabase.from("product_variants").insert(designs.map((design, index) => ({ product_id: insertedProduct.id, name: design.name, stock: design.stock, price: design.price, image_path: uploaded.paths[index] ?? null, sort_order: index })));
     if (variantError) { await supabase.storage.from("product-images").remove(uploaded.paths); await supabase.from("products").delete().eq("id", insertedProduct.id); return failure("No se pudieron guardar los diseños. Comprueba que la migración de variantes esté aplicada."); }
     await supabase.from("products").update({ stock: designs.reduce((sum, design) => sum + design.stock, 0) }).eq("id", insertedProduct.id);
   }
@@ -352,7 +352,7 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   if (discountPercent !== null && (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100)) return failure("El descuento debe estar entre 0 y 100%.");
   if (!Number.isInteger(stock) || stock < 0) return failure("El inventario debe ser un número entero igual o mayor que cero.");
   if (hasVariants && designs.length === 0) return failure("Agrega al menos una variante e indica cuántas unidades tienes de cada una.");
-  if (designs.length > 20 || designs.some((design) => !design.name || design.name.length > 100 || !Number.isInteger(design.stock) || design.stock < 0) || new Set(designs.map((design) => design.name.toLocaleLowerCase("es"))).size !== designs.length) return failure("Revisa los diseños: escribe uno por línea como “Azul | 5”, con nombre único e inventario entero.");
+  if (designs.length > 20 || designs.some((design) => !design.name || design.name.length > 100 || !Number.isInteger(design.stock) || design.stock < 0 || (design.price !== null && (!Number.isFinite(design.price) || design.price < 0 || !Number.isInteger(design.price)))) || new Set(designs.map((design) => design.name.toLocaleLowerCase("es"))).size !== designs.length) return failure("Revisa los diseños: escribe uno por línea como “Azul | 5”, con nombre único e inventario entero.");
   if (customizationFields.length > 8 || customizationFields.some((field) => field.length > 60)) return failure("Usa hasta ocho preguntas de personalización, de máximo 60 caracteres cada una.");
   if (!["active", "draft", "archived"].includes(status)) return failure("Elige un estado válido.");
   const { data: rootCategory } = await supabase.from("categories").select("id,parent_id,is_active").eq("id", parentCategoryId).maybeSingle();
@@ -408,7 +408,7 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   if (designs.length) {
     const uploaded = await uploadDesignImages(supabase, formData);
     if (uploaded.error) return failure(uploaded.error);
-    const rows = designs.map((design, index) => ({ product_id: productId, name: design.name, stock: design.stock, sort_order: index, ...(uploaded.paths[index] ? { image_path: uploaded.paths[index] } : {}) }));
+    const rows = designs.map((design, index) => ({ product_id: productId, name: design.name, stock: design.stock, price: design.price, sort_order: index, ...(uploaded.paths[index] ? { image_path: uploaded.paths[index] } : {}) }));
     const { error: variantsError } = await supabase.from("product_variants").upsert(rows, { onConflict: "product_id,name" });
     if (variantsError) { await supabase.storage.from("product-images").remove(uploaded.paths); return failure("No se pudieron guardar los diseños del producto."); }
     await supabase.from("products").update({ stock: designs.reduce((sum, design) => sum + design.stock, 0) }).eq("id", productId);

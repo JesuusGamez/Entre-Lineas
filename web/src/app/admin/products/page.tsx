@@ -29,11 +29,11 @@ export default async function AdminProductsPage() {
   const [{ data: rows, error }, { data: categories }, { data: variantRows }] = await Promise.all([
     supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,unlimited_stock,image_path,catalog_gallery,status,category_id,customization_enabled,customization_fields,customization_image_required,categories(id,name,slug,parent_id)").order("created_at", { ascending: false }),
     supabase.from("categories").select("id,name,parent_id,is_active").order("sort_order").order("name"),
-    supabase.from("product_variants").select("product_id,name,stock").order("sort_order").order("name"),
+    supabase.from("product_variants").select("product_id,name,stock,price").order("sort_order").order("name"),
   ]);
 
-  const designs = new Map<string, { name: string; stock: number }[]>();
-  for (const row of variantRows ?? []) designs.set(row.product_id, [...(designs.get(row.product_id) ?? []), { name: row.name, stock: row.stock }]);
+  const designs = new Map<string, { name: string; stock: number; price: number | null }[]>();
+  for (const row of variantRows ?? []) designs.set(row.product_id, [...(designs.get(row.product_id) ?? []), { name: row.name, stock: row.stock, price: row.price == null ? null : Number(row.price) }]);
 
   const categoryMap = new Map((categories ?? []).map((category) => [category.id, category]));
   const { data: galleryFolders } = await supabase.storage.from("product-images").list("galleries", { limit: 1000 });

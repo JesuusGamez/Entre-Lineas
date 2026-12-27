@@ -75,7 +75,7 @@ export function ShopStateProvider({ children }: { children: ReactNode }) {
       const stock = design ? design.stock : product.designs.length ? 0 : product.stock;
       if ((!product.unlimitedStock && stock < 1) || (product.designs.length > 0 && !design)) return;
       const cartKey = `${product.id}:${design?.id ?? "standard"}`;
-      const line: CartLine = { ...product, stock, imageUrl: design?.imageUrl ?? product.imageUrl, variantLabel: design?.name ?? product.variantLabel, selectedDesignId: design?.id ?? null, cartKey, quantity: 1 };
+      const line: CartLine = { ...product, stock, originalPrice: design?.price ?? product.originalPrice, price: design?.price != null ? Math.round(design.price * (1 - product.discountPercent / 100)) : product.price, imageUrl: design?.imageUrl ?? product.imageUrl, variantLabel: design?.name ?? product.variantLabel, selectedDesignId: design?.id ?? null, cartKey, quantity: 1 };
       publish((current) => {
         const existing = current.cart.find((item) => item.cartKey === cartKey);
         const cart = existing
