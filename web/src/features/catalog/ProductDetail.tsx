@@ -12,7 +12,7 @@ const money = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP
 
 export function ProductDetail({ product, gallery, backCategory }: { product: CatalogProduct; gallery: string[]; backCategory: string | null }) {
   const shop = useShopState();
-  const [designId, setDesignId] = useState(product.designs.find((design) => design.stock > 0)?.id ?? product.designs[0]?.id ?? "");
+  const [designId, setDesignId] = useState(product.designs.find((design) => product.unlimitedStock || design.stock > 0)?.id ?? product.designs[0]?.id ?? "");
   const design = product.designs.find((item) => item.id === designId);
   const images = [...new Set([design?.imageUrl, product.imageUrl, ...gallery, ...product.designs.map((item) => item.imageUrl)].filter((url): url is string => Boolean(url)))];
   const [imageIndex, setImageIndex] = useState(0);
@@ -53,9 +53,9 @@ export function ProductDetail({ product, gallery, backCategory }: { product: Cat
         <p className={styles.price}>{money.format(product.price)}</p>
         {product.description && <div><h2>Descripción</h2><p>{product.description}</p></div>}
         {product.variantLabel && <p>Presentación · {product.variantLabel}</p>}
-        {product.designs.length > 0 && <label className={styles.design}>Variante o diseño<select value={designId} onChange={(event) => selectDesign(event.target.value)}>{product.designs.map((item) => <option key={item.id} value={item.id} disabled={item.stock < 1}>{item.name}{item.stock < 1 ? " · Agotado" : ` · ${item.stock} disponibles`}</option>)}</select></label>}
-        <p>{available > 0 ? `${available} unidades disponibles` : "Producto agotado"}</p>
-        <div className={styles.actions}><button type="button" disabled={available < 1} onClick={() => void addToCart()}>Agregar al carrito</button><button type="button" className={styles.favorite} onClick={() => shop.toggleFavorite(product)}>{shop.isFavorite(product.id) ? "♥ Guardado" : "♡ Favorito"}</button></div>
+        {product.designs.length > 0 && <label className={styles.design}>Variante o diseño<select value={designId} onChange={(event) => selectDesign(event.target.value)}>{product.designs.map((item) => <option key={item.id} value={item.id} disabled={!product.unlimitedStock && item.stock < 1}>{item.name}{product.unlimitedStock ? " · Al pedido" : item.stock < 1 ? " · Agotado" : ` · ${item.stock} disponibles`}</option>)}</select></label>}
+        <p>{product.unlimitedStock ? "Disponible al pedido" : available > 0 ? `${available} unidades disponibles` : "Producto agotado"}</p>
+        <div className={styles.actions}><button type="button" disabled={!product.unlimitedStock && available < 1} onClick={() => void addToCart()}>Agregar al carrito</button><button type="button" className={styles.favorite} onClick={() => shop.toggleFavorite(product)}>{shop.isFavorite(product.id) ? "♥ Guardado" : "♡ Favorito"}</button></div>
         {message && <p role="status">{message} {message.startsWith("Inicia") ? <Link href="/auth">Iniciar sesión</Link> : <Link href="/carrito">Ver carrito</Link>}</p>}
         <Link className={styles.back} href={backHref}>Seguir explorando</Link>
       </section>

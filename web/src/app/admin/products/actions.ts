@@ -26,7 +26,7 @@ function parseDesigns(formData: FormData) {
   const raw = String(formData.get("designs") ?? "");
   return raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
     const [name, stockText] = line.split("|").map((part) => part.trim());
-    return { name: name ?? "", stock: Number(stockText) };
+    return { name: name ?? "", stock: stockText === undefined && formData.get("stock_mode") === "unlimited" ? 0 : Number(stockText) };
   });
 }
 
@@ -58,7 +58,8 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   const subcategoryId = String(formData.get("category_id") ?? "").trim();
   const price = Number(formData.get("price"));
   const discountPercent = Number(formData.get("discount_percent") ?? 0);
-  const stock = Number(formData.get("stock"));
+  const unlimitedStock = formData.get("stock_mode") === "unlimited";
+  const stock = Number(formData.get("stock") ?? 0);
   const variantLabel = String(formData.get("variant_label") ?? "").trim();
   const hasVariants = formData.get("has_variants") === "yes";
   const designs = hasVariants ? parseDesigns(formData) : [];
@@ -132,6 +133,7 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
     price,
     discount_percent: discountPercent,
     stock,
+    unlimited_stock: unlimitedStock,
     image_path: imagePath,
     customization_enabled: customizationEnabled,
     customization_fields: customizationEnabled ? customizationFields : [],
@@ -340,7 +342,8 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   const subcategoryId = String(formData.get("category_id") ?? "").trim();
   const price = Number(formData.get("price"));
   const discountPercent = formData.has("discount_percent") ? Number(formData.get("discount_percent")) : null;
-  const stock = Number(formData.get("stock"));
+  const unlimitedStock = formData.get("stock_mode") === "unlimited";
+  const stock = Number(formData.get("stock") ?? 0);
   const status = String(formData.get("status") ?? "");
   const customizationEnabled = formData.get("customization_enabled") === "yes";
   const customizationFields = String(formData.get("customization_fields") ?? "").split(/\r?\n/).map((field) => field.trim()).filter(Boolean);
@@ -379,7 +382,7 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
     if (uploadError) return failure("No se pudo subir la foto del producto.");
   }
   const { data: oldProduct } = await supabase.from("products").select("image_path").eq("id", productId).maybeSingle();
-  const updates: Record<string, string | number | boolean | string[]> = { category_id: categoryId, name, slug: slugify([name, variantLabel].filter(Boolean).join(" ")), description, variant_label: variantLabel, price, stock, status, customization_enabled: customizationEnabled, customization_fields: customizationEnabled ? customizationFields : [], customization_image_required: customizationEnabled && customizationImageRequired };
+  const updates: Record<string, string | number | boolean | string[]> = { category_id: categoryId, name, slug: slugify([name, variantLabel].filter(Boolean).join(" ")), description, variant_label: variantLabel, price, stock, unlimited_stock: unlimitedStock, status, customization_enabled: customizationEnabled, customization_fields: customizationEnabled ? customizationFields : [], customization_image_required: customizationEnabled && customizationImageRequired };
   if (discountPercent !== null) updates.discount_percent = discountPercent;
   if (newImagePath) updates.image_path = newImagePath;
   const { error } = await supabase.from("products").update(updates).eq("id", productId);

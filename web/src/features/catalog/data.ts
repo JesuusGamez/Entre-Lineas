@@ -12,6 +12,7 @@ export type CatalogProduct = {
   discountPercent: number;
   currency: string;
   stock: number;
+  unlimitedStock?: boolean;
   categoryName: string;
   categorySlug: string;
   rootCategorySlug: string | null;
@@ -60,7 +61,7 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
   });
   const { data, error } = await supabase
     .from("products")
-    .select("id,name,description,variant_label,price,discount_percent,currency,stock,image_path,customization_enabled,customization_fields,customization_image_required,categories!inner(id,name,slug,parent_id,discount_percent,is_active)")
+    .select("id,name,description,variant_label,price,discount_percent,currency,stock,unlimited_stock,image_path,customization_enabled,customization_fields,customization_image_required,categories!inner(id,name,slug,parent_id,discount_percent,is_active)")
     .eq("status", "active")
     .eq("categories.is_active", true)
     .order("sort_order", { ascending: true })
@@ -100,6 +101,7 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
       discountPercent,
       currency: row.currency,
       stock: designsByProduct.get(row.id)?.length ? designsByProduct.get(row.id)!.reduce((sum, design) => sum + design.stock, 0) : row.stock,
+      unlimitedStock: Boolean(row.unlimited_stock),
       categoryName: category.name,
       categorySlug: category.slug,
       rootCategorySlug: root?.slug ?? category.slug,

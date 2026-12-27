@@ -73,20 +73,20 @@ export function ShopStateProvider({ children }: { children: ReactNode }) {
     addToCart(product, designId) {
       const design = designId ? product.designs.find((item) => item.id === designId) : undefined;
       const stock = design ? design.stock : product.designs.length ? 0 : product.stock;
-      if (stock < 1 || (product.designs.length > 0 && !design)) return;
+      if ((!product.unlimitedStock && stock < 1) || (product.designs.length > 0 && !design)) return;
       const cartKey = `${product.id}:${design?.id ?? "standard"}`;
       const line: CartLine = { ...product, stock, imageUrl: design?.imageUrl ?? product.imageUrl, variantLabel: design?.name ?? product.variantLabel, selectedDesignId: design?.id ?? null, cartKey, quantity: 1 };
       publish((current) => {
         const existing = current.cart.find((item) => item.cartKey === cartKey);
         const cart = existing
-          ? current.cart.map((item) => item.cartKey === cartKey ? { ...item, quantity: Math.min(item.quantity + 1, stock) } : item)
+          ? current.cart.map((item) => item.cartKey === cartKey ? { ...item, quantity: Math.min(item.quantity + 1, product.unlimitedStock ? 50 : stock) } : item)
           : [...current.cart, line];
         return { ...current, cart };
       });
     },
     setQuantity(id, quantity) {
       publish((current) => ({ ...current, cart: current.cart.map((item) => item.cartKey === id
-        ? { ...item, quantity: Math.max(1, Math.min(item.stock, Math.floor(quantity) || 1)) }
+        ? { ...item, quantity: Math.max(1, Math.min(item.unlimitedStock ? 50 : item.stock, Math.floor(quantity) || 1)) }
         : item) }));
     },
     removeFromCart(id) { publish((current) => ({ ...current, cart: current.cart.filter((item) => item.cartKey !== id) })); },

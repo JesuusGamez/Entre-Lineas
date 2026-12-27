@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { NotificationSoundListener } from "@/features/shop/NotificationSound";
 import { ShopStateProvider } from "@/features/shop/ShopStateProvider";
 
 export const metadata: Metadata = {
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es">
-      <body><ShopStateProvider>{children}</ShopStateProvider></body>
+      <body><ShopStateProvider><NotificationSoundListener/>{children}</ShopStateProvider></body>
     </html>
   );
 }

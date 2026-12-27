@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { clearNotificationHistoryAction, markNotificationReadAction } from "@/features/shop/notification-actions";
+import { NotificationSoundToggle } from "@/features/shop/NotificationSound";
 import { UserNotificationLiveRefresh } from "@/features/shop/UserNotificationLiveRefresh";
 import { UserOrderActions } from "@/features/shop/UserOrderActions";
 import styles from "@/features/shop/shop.module.css";
@@ -13,7 +14,7 @@ export const instant = false;
 export default async function NotificationsPage() {
   const supabase = await createSupabaseServerClient();
   const { data: { user } = { user: null } } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
-  if (!user || !supabase) return <main className={styles.page}><Link className={styles.back} href="/">← Volver a la tienda</Link><p className={styles.eyebrow}>ENTRE LÍNEAS · AVISOS</p><h1>Notificaciones</h1><section className={styles.empty}><span aria-hidden="true">✳</span><h2>Inicia sesión para ver tus avisos.</h2><p>Los cambios de tus pedidos aparecerán aquí.</p><Link className={styles.primary} href="/auth">Iniciar sesión</Link></section></main>;
+  if (!user || !supabase) return <main className={styles.page}><Link className={styles.back} href="/">← Volver a la tienda</Link><p className={styles.eyebrow}>ENTRE LÍNEAS · AVISOS</p><h1>Notificaciones</h1><NotificationSoundToggle/><section className={styles.empty}><span aria-hidden="true">✳</span><h2>Inicia sesión para ver tus avisos.</h2><p>Los cambios de tus pedidos aparecerán aquí.</p><Link className={styles.primary} href="/auth">Iniciar sesión</Link></section></main>;
   const [{ data: notifications }, { data: profile }, { data: orders }, { data: pendingOrders }] = await Promise.all([
     supabase.from("order_notifications").select("id,order_id,title,message,created_at,read_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(100),
     supabase.from("profiles").select("role").eq("id", user.id).maybeSingle(),

@@ -27,7 +27,7 @@ export default async function AdminProductsPage() {
   </main>;
 
   const [{ data: rows, error }, { data: categories }, { data: variantRows }] = await Promise.all([
-    supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,image_path,status,category_id,customization_enabled,customization_fields,customization_image_required,categories(id,name,slug,parent_id)").order("created_at", { ascending: false }),
+    supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,unlimited_stock,image_path,status,category_id,customization_enabled,customization_fields,customization_image_required,categories(id,name,slug,parent_id)").order("created_at", { ascending: false }),
     supabase.from("categories").select("id,name,parent_id,is_active").order("sort_order").order("name"),
     supabase.from("product_variants").select("product_id,name,stock").order("sort_order").order("name"),
   ]);
@@ -56,6 +56,7 @@ export default async function AdminProductsPage() {
       discountPercent: Number(row.discount_percent ?? 0),
       currency: row.currency,
       stock: row.stock,
+      unlimitedStock: Boolean(row.unlimited_stock),
       imagePath,
       imageUrl: imagePath ? supabase.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl : null,
       status: row.status,
