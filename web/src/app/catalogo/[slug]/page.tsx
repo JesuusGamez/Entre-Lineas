@@ -1,3 +1,4 @@
+import { StoreHeader } from "@/features/shop/StoreHeader";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getCatalogCategories } from "@/features/catalog/data";
@@ -12,5 +13,5 @@ async function CategoryContent({ params }: { params: Promise<{ slug: string }> }
 }
 
 export default function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
-  return <Suspense fallback={<p>Cargando categoría…</p>}><CategoryContent params={params}/></Suspense>;
+  return <><StoreHeader/><Suspense fallback={<p>Cargando categoría…</p>}><CategoryContent params={params}/></Suspense></>;
 }

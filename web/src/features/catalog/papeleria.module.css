@@ -17,3 +17,12 @@
 .filterLevels{display:grid;gap:14px;margin:18px 0}.filterLevels h2{font:500 15px Georgia,serif;color:#e4cfaa;margin:0 0 8px}.productInfo h2 a{color:inherit;text-decoration:none}.productInfo h2 a:hover{text-decoration:underline}.art{text-decoration:none}
 .product{position:relative}.productInfo h2 a::after{content:"";position:absolute;inset:0;z-index:1}.productActions,.designPicker{position:relative;z-index:2}.productInfo h2 a:focus-visible::after{outline:2px solid #dcaf62;outline-offset:-2px;border-radius:13px}
 .page{color:#fff}.page h1,.productInfo h2,.productInfo h2 a,.productInfo strong,.filterLevels h2,.page .intro,.productInfo p,.priceFilters,.priceFilters>span,.designPicker,.back{color:#fff}.productInfo h2 a:visited{color:#fff}.productInfo small,.eyebrow{color:#e8cf9d}.page .message,.page .empty p{color:#e5e0d7}
+
+.catalogHeading{display:flex;justify-content:space-between;align-items:center;gap:22px;margin-bottom:6px}
+.catalogHeading .intro{margin-bottom:16px}
+.decorContact{display:flex;align-items:center;gap:12px;max-width:360px;padding:13px 16px;border:1px solid #80643b;border-radius:14px;background:linear-gradient(125deg,#302619,#1b1813);color:#f6e4bd;text-decoration:none}
+.decorContact:hover{border-color:#dcaf62;background:#302619}
+.decorContact svg{width:25px;height:25px;flex:none;color:#e5c17b}
+.decorContact span{display:grid;gap:5px}.decorContact strong{font-size:14px}.decorContact small{font-size:12px;color:#e4cfaa}
+.contact{scroll-margin-top:18px}
+@media(max-width:660px){.catalogHeading{align-items:stretch;flex-direction:column;gap:0}.decorContact{max-width:none;margin-bottom:15px}}

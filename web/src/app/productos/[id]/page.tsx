@@ -1,3 +1,4 @@
+import { StoreHeader } from "@/features/shop/StoreHeader";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getCatalogProducts } from "@/features/catalog/data";
@@ -18,5 +19,5 @@ async function ProductContent({ params, searchParams }: Props) {
 }
 
 export default function ProductPage(props: Props) {
-  return <Suspense fallback={<p>Cargando producto…</p>}><ProductContent {...props}/></Suspense>;
+  return <><StoreHeader/><Suspense fallback={<p>Cargando producto…</p>}><ProductContent {...props}/></Suspense></>;
 }

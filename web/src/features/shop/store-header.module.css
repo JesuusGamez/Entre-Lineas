@@ -1,0 +1,8 @@
+.header{max-width:1440px;margin:0 auto;min-height:76px;padding:10px clamp(16px,3vw,40px);display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #302b24;color:#f6f1e8}
+.brand{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none;min-width:0}
+.brand img{object-fit:contain;flex:none}.brand span{display:grid;gap:5px}.brand strong{font-size:16px;letter-spacing:.23em;font-weight:500;white-space:nowrap}.brand small{font-size:9px;color:#dcaf62;letter-spacing:.42em;text-align:center}
+.actions{display:flex;align-items:center;gap:clamp(8px,1.8vw,24px)}
+.icon{position:relative;display:inline-flex;align-items:center;justify-content:center;color:#eee8de;padding:5px;text-decoration:none}.icon:hover{color:#f2d9a6}
+.icon svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.icon i{position:absolute;top:-4px;right:-5px;min-width:17px;height:17px;padding:0 3px;background:#dcaf62;color:#1a140c;border-radius:99px;font:normal 10px Arial,sans-serif;display:grid;place-items:center}
+@media(max-width:600px){.header{min-height:64px;padding:8px 12px;gap:6px}.brand{gap:5px}.brand img{width:35px;height:35px}.brand strong{font-size:10px;letter-spacing:.13em}.brand small{font-size:7px;letter-spacing:.22em}.actions{gap:4px}.icon{padding:4px}.icon svg{width:20px;height:20px}}
