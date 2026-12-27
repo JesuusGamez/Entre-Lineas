@@ -16,3 +16,4 @@
 .priceFilters select{border:1px solid #39342b;border-radius:8px;background:#171512;color:#f6f1e8;padding:8px 10px}
 .filterLevels{display:grid;gap:14px;margin:18px 0}.filterLevels h2{font:500 15px Georgia,serif;color:#e4cfaa;margin:0 0 8px}.productInfo h2 a{color:inherit;text-decoration:none}.productInfo h2 a:hover{text-decoration:underline}.art{text-decoration:none}
 .product{position:relative}.productInfo h2 a::after{content:"";position:absolute;inset:0;z-index:1}.productActions,.designPicker{position:relative;z-index:2}.productInfo h2 a:focus-visible::after{outline:2px solid #dcaf62;outline-offset:-2px;border-radius:13px}
+.page{color:#fff}.page h1,.productInfo h2,.productInfo h2 a,.productInfo strong,.filterLevels h2,.page .intro,.productInfo p,.priceFilters,.priceFilters>span,.designPicker,.back{color:#fff}.productInfo h2 a:visited{color:#fff}.productInfo small,.eyebrow{color:#e8cf9d}.page .message,.page .empty p{color:#e5e0d7}
