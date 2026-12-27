@@ -1,0 +1,1 @@
+alter table public.foundation_posts add column media_items jsonb not null default '[]'::jsonb check (jsonb_typeof(media_items)='array');

@@ -9,7 +9,8 @@ import { PapeleriaPage } from "@/features/catalog/PapeleriaPage";
 import { loadActiveHomeCategories, loadAvailableCategories, loadHomeSlides, type HomeCategory, type HomeSlide, type MenuCategory } from "@/features/catalog/actions";
 import { useShopState } from "@/features/shop/ShopStateProvider";
 import { NotificationBell } from "@/features/shop/NotificationBell";
-import { FaBarcode, FaCopy, FaCreditCard, FaEnvelope, FaGift, FaHeadset, FaHome, FaImage, FaInfoCircle, FaInstagram, FaMagic, FaPrint, FaShapes, FaShieldAlt, FaStar, FaTag, FaTruck, FaWhatsapp } from "react-icons/fa";
+import { loadFoundationEnabled } from "@/features/foundation/actions";
+import { FaHandsHelping, FaBarcode, FaCopy, FaCreditCard, FaEnvelope, FaGift, FaHeadset, FaHome, FaImage, FaInfoCircle, FaInstagram, FaMagic, FaPrint, FaShapes, FaShieldAlt, FaStar, FaTag, FaTruck, FaWhatsapp } from "react-icons/fa";
 import type { IconType } from "react-icons";
 import styles from "./page.module.css";
 
@@ -54,6 +55,7 @@ export default function Home() {
   const [activeHomeCategories, setActiveHomeCategories] = useState<HomeCategory[] | null>(null);
   const [availableCategories, setAvailableCategories] = useState<MenuCategory[]>([]);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [foundationEnabled, setFoundationEnabled] = useState(false);
   const [slidesState, setSlidesState] = useState<HomeSlide[]>(slides.map((slide, index) => ({ id: `fallback-${index}`, title: slide.title, image_url: slide.image, sort_order: index })));
   const [offersOnly, setOffersOnly] = useState(false);
   const [selectedCategoryName, setSelectedCategoryName] = useState("Papelería");
@@ -63,6 +65,7 @@ export default function Home() {
     return () => window.clearInterval(timer);
   }, [slidesState.length]);
   useEffect(() => {
+    loadFoundationEnabled().then(setFoundationEnabled).catch(() => setFoundationEnabled(false));
     loadActiveHomeCategories().then(setActiveHomeCategories);
     loadAvailableCategories().then(setAvailableCategories);
     loadHomeSlides().then((items) => { if (items.length) { setSlidesState(items); setActiveSlide(0); } });
@@ -98,6 +101,7 @@ export default function Home() {
         </div>
         <a href="#servicios" onClick={(event) => { if (showPaper) { event.preventDefault(); setShowPaper(false); } }}><LineIcon kind="tag"/><span>Servicios</span></a>
         <a className={offersOnly ? styles.selected : ""} href="#ofertas" onClick={(event) => { event.preventDefault(); setSelectedCategory(""); setSelectedCategoryName("Ofertas"); setActiveSearch(""); setOffersOnly(true); setMenuOpen(false); setShowPaper(true); }}><LineIcon kind="star"/><span>Ofertas</span></a>
+        {foundationEnabled && <Link href="/fundacion"><FaHandsHelping aria-hidden="true"/><span>Fundación</span></Link>}
         <a href="#nosotros" onClick={(event) => { if (showPaper) { event.preventDefault(); setShowPaper(false); window.setTimeout(() => { window.location.hash = "#nosotros"; }, 0); } }}><LineIcon kind="info"/><span>Sobre nosotros</span></a>
       </nav>
 
@@ -116,6 +120,7 @@ export default function Home() {
           <span className={styles.categoryIcon}><CategoryIcon kind={category.icon_key} /></span><span className={styles.categoryCopy}>{isSoon && <small>Próximamente</small>}<strong>{category.name}</strong></span><span className={styles.chevron} aria-hidden="true">›</span>
         </a>; })}</div>
       </section>
+      {foundationEnabled && <section className={styles.foundationFeature} aria-label="Fundación Entre Líneas"><div className={styles.foundationSymbol}><FaHandsHelping aria-hidden="true"/></div><div><p>INICIATIVA SOCIAL</p><h2>Fundación Entre Líneas</h2><span>Conoce nuestras obras sociales, aporta o participa como voluntario.</span></div><Link href="/fundacion">Conocer la fundación <b>→</b></Link></section>}
       <section className={`${styles.section} ${styles.serviceSection}`} id="servicios"><div className={styles.sectionHead}><h2>Nuestros servicios</h2><a href="#servicios">Ver todos los servicios <span>→</span></a></div><div className={styles.services}>{services.map((service, index) => <article className={styles.service} key={service}><ServiceIcon kind={index}/><strong>{service}</strong></article>)}</div></section>
       <section className={styles.promise} aria-label="Beneficios">{["Envíos locales", "Pagos seguros", "Compra confiable", "Atención personalizada"].map((benefit, index) => <span key={benefit}><BenefitIcon kind={index}/>{benefit}</span>)}</section>
       <footer className={styles.footer} id="nosotros">
