@@ -2,3 +2,19 @@
 @media(max-width:600px){.shell{padding:0 14px 30px}.heroIcon{display:none}.hero{min-height:0}.panel,.hero{border-radius:12px}.stats strong{font-size:20px}}
 
 .form fieldset{border:0;padding:0;margin:0;min-width:0;display:grid;gap:13px}.form small,.admin small{color:#d4bc91}.form textarea{min-height:95px;resize:vertical}.form .secondary{background:transparent;color:#e2c493;border:1px solid #6e5938;padding:8px 12px}.admin{display:grid;gap:18px}.admin .card>div{display:grid;gap:12px}.admin .card .form{margin-top:6px}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:3px}.gallery .media{height:180px;object-fit:cover}.attachment{display:flex;align-items:center;justify-content:space-between;gap:8px}.attachment a,.admin a{color:#e7c58b}.attachment button{padding:5px 10px;font-size:11px}
+
+.donationLayout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start;gap:clamp(18px,3vw,42px)}
+.donationFormColumn,.donationLayout>div{min-width:0}
+.donationFormColumn>p{margin-top:0}
+.donationFormColumn .contact{margin-top:14px}
+.donationPayment{border:1px solid #6a5431;border-radius:14px;padding:clamp(14px,2vw,22px);background:linear-gradient(135deg,#272014,#191610)}
+.donationPayment h3{margin:0 0 13px;color:#f0d29b;font:500 21px Georgia,serif}
+.donationPaymentBody{display:grid;grid-template-columns:minmax(82px,130px) minmax(0,1fr);gap:clamp(10px,1.5vw,19px);align-items:start}
+.donationQr img{display:block;width:100%;height:auto;border-radius:8px;background:white}
+.donationQr small{display:block;color:#c5b89e;font-size:11px;line-height:1.4;margin-top:7px}
+.donationKeys p{margin:0 0 5px;font-size:13px;line-height:1.4;color:#dfcfad}
+.donationKeys ul{margin:0;padding:0;list-style:none}
+.donationKeys li{padding:6px 0;border-bottom:1px solid #483a26;font-size:clamp(11px,1.1vw,14px);font-weight:700;color:#f1d49e;overflow-wrap:anywhere}
+.donationKeys li:last-child{border:0}
+.donationPayment .donationRecipient{font-size:12px;line-height:1.45;margin:13px 0 0;padding-top:10px;border-top:1px solid #59462c;color:#cbbd9f}
+@media(max-width:850px){.donationLayout{grid-template-columns:minmax(0,1fr);gap:18px}.donationLayout>div:nth-child(2){grid-row:1}.donationPayment{max-width:540px}.donationPaymentBody{grid-template-columns:minmax(90px,130px) minmax(0,1fr)}}

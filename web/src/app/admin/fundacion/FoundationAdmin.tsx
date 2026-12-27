@@ -64,8 +64,8 @@ export function FoundationAdmin({ settings, posts, donations, expenses }: { sett
     <section className={styles.panel}><h2>Configuración</h2>
       <ActionForm action={saveFoundationSettings}>
         <label className={styles.check}><input type="checkbox" name="enabled" defaultChecked={settings.enabled}/> Mostrar Fundación en la tienda</label>
-        <label>Instrucciones y cuentas para donar<textarea name="instructions" maxLength={2000} defaultValue={settings.donation_instructions} placeholder="Escribe aquí los datos de la cuenta destinada a la fundación."/></label>
-        <small>Sin instrucciones, la página invitará a consultar por WhatsApp antes de transferir.</small><button>Guardar configuración</button>
+        <label>Indicaciones adicionales para donar<textarea name="instructions" maxLength={2000} defaultValue={settings.donation_instructions} placeholder="Escribe indicaciones adicionales para los donantes."/></label>
+        <small>El QR y las llaves Bre-B se muestran en la sección de donaciones.</small><button>Guardar configuración</button>
       </ActionForm>
     </section>
     <section className={styles.panel}><h2>Publicaciones y obras</h2><p>Sube fotos o videos y añade comentarios sobre cada actividad.</p>
