@@ -53,15 +53,16 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
     designsByProduct.set(variant.product_id, [...(designsByProduct.get(variant.product_id) ?? []), { id: variant.id, name: variant.name, stock: Number(variant.stock), imageUrl: variant.image_path ? supabase.storage.from("product-images").getPublicUrl(variant.image_path).data.publicUrl : null }]);
   }
 
-  const rootIds = [...new Set((data ?? []).map((row) => (row.categories as unknown as { parent_id: string | null }).parent_id).filter((id): id is string => Boolean(id)))];
-  const { data: rootRows } = rootIds.length ? await supabase.from("categories").select("id,slug,discount_percent,is_active").in("id", rootIds) : { data: [] };
-  const roots = new Map((rootRows ?? []).map((root) => [root.id, root]));
-  const productCategories = new Map((data ?? []).map((row) => [row.id, row.categories as unknown as { parent_id: string | null }]));
+  const { data: categoryRows, error: categoryError } = await supabase.from("categories").select("id,slug,parent_id,discount_percent,is_active");
+  if (categoryError) throw new Error(`No se pudo cargar la organización del catálogo: ${categoryError.message}`);
+  const categoryMap = new Map((categoryRows ?? []).map((category) => [category.id, category]));
+  const productCategories = new Map((data ?? []).map((row) => [row.id, row.categories as unknown as { id: string; parent_id: string | null; is_active: boolean }]));
 
   return (data ?? []).map((row) => {
     const category = row.categories as unknown as { id: string; name: string; slug: string; parent_id: string | null; discount_percent: number; is_active: boolean };
-    const root = category.parent_id ? roots.get(category.parent_id) : null;
-    const discountPercent = Number(row.discount_percent) > 0 ? Number(row.discount_percent) : Number(category.discount_percent) > 0 ? Number(category.discount_percent) : Number(root?.discount_percent ?? 0);
+    const secondary = category.parent_id ? categoryMap.get(category.parent_id) : null;
+    const root = secondary?.parent_id ? categoryMap.get(secondary.parent_id) : secondary ?? category;
+    const discountPercent = Number(row.discount_percent) > 0 ? Number(row.discount_percent) : [category.discount_percent, secondary?.discount_percent, root?.discount_percent].map(Number).find((discount) => discount > 0) ?? 0;
     const originalPrice = Number(row.price);
     const imagePath = row.image_path as string | null;
     const imageUrl = imagePath
@@ -79,7 +80,7 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
       stock: designsByProduct.get(row.id)?.length ? designsByProduct.get(row.id)!.reduce((sum, design) => sum + design.stock, 0) : row.stock,
       categoryName: category.name,
       categorySlug: category.slug,
-      rootCategorySlug: category.parent_id ? roots.get(category.parent_id)?.slug ?? null : category.slug,
+      rootCategorySlug: root?.slug ?? category.slug,
       imageUrl,
       customizationEnabled: Boolean(row.customization_enabled),
       customizationFields: Array.isArray(row.customization_fields) ? row.customization_fields : [],
@@ -88,6 +89,9 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
     };
   }).filter((product) => {
     const category = productCategories.get(product.id);
-    return !category?.parent_id || roots.get(category.parent_id)?.is_active === true;
+    if (!category) return false;
+    const secondary = category.parent_id ? categoryMap.get(category.parent_id) : null;
+    const root = secondary?.parent_id ? categoryMap.get(secondary.parent_id) : secondary;
+    return category.is_active && (!secondary || secondary.is_active) && (!secondary?.parent_id || Boolean(root?.is_active));
   });
 }

@@ -37,7 +37,13 @@ export default async function AdminProductsPage() {
   const categoryMap = new Map((categories ?? []).map((category) => [category.id, category]));
   const products: AdminProduct[] = (rows ?? []).map((row) => {
     const category = row.categories as unknown as { id: string; name: string; parent_id: string | null } | null;
-    const rootCategory = category?.parent_id ? categoryMap.get(category.parent_id) : category;
+    const immediateParent = category?.parent_id ? categoryMap.get(category.parent_id) : null;
+    const rootCategory = immediateParent?.parent_id ? categoryMap.get(immediateParent.parent_id) : immediateParent ?? category;
+    const secondaryCategory = !category?.parent_id ? null : immediateParent?.parent_id ? immediateParent : category;
+    const rootCategoryName = rootCategory?.name ?? category?.name ?? "Sin categoría";
+    const secondaryCategoryName = secondaryCategory?.name ?? null;
+    const categoryName = category?.name ?? "Sin categoría";
+    const categoryPath = [rootCategoryName, secondaryCategoryName && secondaryCategoryName !== rootCategoryName ? secondaryCategoryName : null, categoryName !== secondaryCategoryName && categoryName !== rootCategoryName ? categoryName : null].filter(Boolean).join(" · ");
     const imagePath = row.image_path as string | null;
     return {
       id: row.id,
@@ -52,9 +58,12 @@ export default async function AdminProductsPage() {
       imageUrl: imagePath ? supabase.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl : null,
       status: row.status,
       categoryId: row.category_id,
-      categoryName: category?.name ?? "Sin categoría",
+      categoryName,
       rootCategoryId: rootCategory?.id ?? category?.id ?? "",
-      rootCategoryName: rootCategory?.name ?? category?.name ?? "Sin categoría",
+      rootCategoryName,
+      secondaryCategoryId: secondaryCategory?.id ?? null,
+      secondaryCategoryName,
+      categoryPath,
       customizationEnabled: Boolean(row.customization_enabled),
       customizationFields: Array.isArray(row.customization_fields) ? row.customization_fields : [],
       customizationImageRequired: Boolean(row.customization_image_required),
@@ -70,7 +79,12 @@ export default async function AdminProductsPage() {
       isActive: row.is_active,
       subcategories: allCategories
         .filter((subcategory) => subcategory.parent_id === row.id)
-        .map((subcategory) => ({ id: subcategory.id, name: subcategory.name, isActive: subcategory.is_active })),
+        .map((subcategory) => ({
+          id: subcategory.id,
+          name: subcategory.name,
+          isActive: subcategory.is_active,
+          subcategories: allCategories.filter((leaf) => leaf.parent_id === subcategory.id).map((leaf) => ({ id: leaf.id, name: leaf.name, isActive: leaf.is_active, subcategories: [] })),
+        })),
     }));
 
   return <ProductManager products={products} categories={categoryOptions} loadError={Boolean(error)} />;

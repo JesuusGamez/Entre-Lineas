@@ -65,13 +65,25 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const adminUsers = (Array.isArray(usersResult.data) ? usersResult.data : []) as AdminUser[];
   const categories = categoryRows ?? [];
   const depthFor = (id: string, parentId: string | null) => parentId ? (categories.find((item) => item.id === parentId)?.parent_id ? 2 : 1) : 0;
-  const parents = categories.map((item) => ({ id: item.id, name: item.name, parentId: item.parent_id, depth: depthFor(item.id, item.parent_id), isActive: item.is_active, discountPercent: Number(item.discount_percent ?? 0), description: item.description ?? "", isCore: Boolean(item.is_core), showOnHome: Boolean(item.show_on_home), imageUrl: item.image_path ? supabase.storage.from("product-images").getPublicUrl(item.image_path).data.publicUrl : null, iconKey: item.icon_key ?? "generic" }));
+  const parents = categories.map((item) => ({ id: item.id, name: item.name, parentId: item.parent_id, parentName: item.parent_id ? categories.find((parent) => parent.id === item.parent_id)?.name ?? null : null, depth: depthFor(item.id, item.parent_id), isActive: item.is_active, discountPercent: Number(item.discount_percent ?? 0), description: item.description ?? "", isCore: Boolean(item.is_core), showOnHome: Boolean(item.show_on_home), imageUrl: item.image_path ? supabase.storage.from("product-images").getPublicUrl(item.image_path).data.publicUrl : null, iconKey: item.icon_key ?? "generic" }));
+  const categoryById = new Map(categories.map((category) => [category.id, category]));
+  const categoryLabel = (category: (typeof categories)[number]) => {
+    const path = [category.name];
+    let parentId = category.parent_id;
+    while (parentId) {
+      const parent = categoryById.get(parentId);
+      if (!parent) break;
+      path.push(parent.name);
+      parentId = parent.parent_id;
+    }
+    return path.reverse().join(" · ");
+  };
   const homeSlides = (slideRows ?? []).map((slide) => ({ id: slide.id, title: slide.title, image_url: slide.image_url, sort_order: slide.sort_order }));
   const revenueByCategory = new Map<string, number>();
   for (const item of [...(paidOrderItems ?? []), ...(physicalItems ?? [])]) revenueByCategory.set(item.category_name || "Sin categoría", (revenueByCategory.get(item.category_name || "Sin categoría") ?? 0) + Number(item.line_total));
   const revenueCategories = [...revenueByCategory].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total);
   const discountTargets = [
-    ...categories.map((item) => ({ id: item.id, name: `${item.parent_id ? "↳ " : ""}${item.name}`, type: "category" as const, discount: Number(item.discount_percent ?? 0) })),
+    ...categories.map((item) => ({ id: item.id, name: categoryLabel(item), type: "category" as const, discount: Number(item.discount_percent ?? 0) })),
     ...(discountProducts ?? []).map((item) => ({ id: item.id, name: `${item.name}${item.variant_label ? ` · ${item.variant_label}` : ""}`, type: "product" as const, price: Number(item.price), discount: Number(item.discount_percent ?? 0) })),
   ];
   const productDesigns = new Map<string, { id: string; name: string; stock: number }[]>();
