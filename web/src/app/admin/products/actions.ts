@@ -390,8 +390,13 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
     if (newImagePath) await supabase.storage.from("product-images").remove([newImagePath]);
     return failure(error.code === "23505" ? "Ya existe un producto con ese nombre y presentación." : "No se pudieron guardar los cambios.");
   }
-  if (newImagePath && oldProduct?.image_path) await supabase.storage.from("product-images").remove([oldProduct.image_path]);
+  if (newImagePath && oldProduct?.image_path && !oldProduct.image_path.startsWith("/images/")) await supabase.storage.from("product-images").remove([oldProduct.image_path]);
   const removedGallery = formData.getAll("remove_gallery").map(String).filter((path) => path.startsWith(`galleries/${productId}/`) && !path.slice(`galleries/${productId}/`.length).includes("/"));
+  const removedLocalGallery = formData.getAll("remove_gallery").map(String).filter((path) => path.startsWith("/images/kintsugi/"));
+  if (removedLocalGallery.length) {
+    const { data: localProduct } = await supabase.from("products").select("catalog_gallery").eq("id", productId).maybeSingle();
+    await supabase.from("products").update({ catalog_gallery: (localProduct?.catalog_gallery ?? []).filter((path: string) => !removedLocalGallery.includes(path)) }).eq("id", productId);
+  }
   if (removedGallery.length) await supabase.storage.from("product-images").remove(removedGallery);
   const { data: oldDesigns } = await supabase.from("product_variants").select("id,name,image_path").eq("product_id", productId);
   const removed = (oldDesigns ?? []).filter((design) => !designs.some((next) => next.name.toLocaleLowerCase("es") === design.name.toLocaleLowerCase("es")));
@@ -425,7 +430,7 @@ export async function deleteProductAction(_state: AdminActionState, formData: Fo
   if (!product) return failure("El producto ya no existe o ya fue eliminado.");
   const { error } = await supabase.from("products").delete().eq("id", id);
   if (error) return failure("No se pudo eliminar el producto. Actualiza la página e inténtalo de nuevo.");
-  if (product.image_path) await supabase.storage.from("product-images").remove([product.image_path]);
+  if (product.image_path && !product.image_path.startsWith("/images/")) await supabase.storage.from("product-images").remove([product.image_path]);
   const { data: gallery } = await supabase.storage.from("product-images").list(`galleries/${id}`, { limit: 1000 });
   if (gallery?.length) await supabase.storage.from("product-images").remove(gallery.filter((file) => file.id).map((file) => `galleries/${id}/${file.name}`));
   updateTag("catalog"); revalidatePath("/admin/products"); revalidatePath("/");

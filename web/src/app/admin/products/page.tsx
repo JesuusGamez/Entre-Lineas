@@ -27,7 +27,7 @@ export default async function AdminProductsPage() {
   </main>;
 
   const [{ data: rows, error }, { data: categories }, { data: variantRows }] = await Promise.all([
-    supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,unlimited_stock,image_path,status,category_id,customization_enabled,customization_fields,customization_image_required,categories(id,name,slug,parent_id)").order("created_at", { ascending: false }),
+    supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,unlimited_stock,image_path,catalog_gallery,status,category_id,customization_enabled,customization_fields,customization_image_required,categories(id,name,slug,parent_id)").order("created_at", { ascending: false }),
     supabase.from("categories").select("id,name,parent_id,is_active").order("sort_order").order("name"),
     supabase.from("product_variants").select("product_id,name,stock").order("sort_order").order("name"),
   ]);
@@ -36,7 +36,12 @@ export default async function AdminProductsPage() {
   for (const row of variantRows ?? []) designs.set(row.product_id, [...(designs.get(row.product_id) ?? []), { name: row.name, stock: row.stock }]);
 
   const categoryMap = new Map((categories ?? []).map((category) => [category.id, category]));
-  const galleries = new Map(await Promise.all((rows ?? []).map(async (row) => [row.id, await getProductGallery(row.id)] as const)));
+  const { data: galleryFolders } = await supabase.storage.from("product-images").list("galleries", { limit: 1000 });
+  const folderIds = new Set((galleryFolders ?? []).map((folder) => folder.name));
+  const galleries = new Map(await Promise.all((rows ?? []).map(async (row) => {
+    const local = (row.catalog_gallery ?? []).map((path: string) => ({ path, url: path }));
+    return [row.id, folderIds.has(row.id) ? await getProductGallery(row.id) : local] as const;
+  })));
   const products: AdminProduct[] = (rows ?? []).map((row) => {
     const category = row.categories as unknown as { id: string; name: string; parent_id: string | null } | null;
     const immediateParent = category?.parent_id ? categoryMap.get(category.parent_id) : null;
@@ -58,7 +63,7 @@ export default async function AdminProductsPage() {
       stock: row.stock,
       unlimitedStock: Boolean(row.unlimited_stock),
       imagePath,
-      imageUrl: imagePath ? supabase.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl : null,
+      imageUrl: imagePath ? imagePath.startsWith("/images/kintsugi/") ? imagePath : supabase.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl : null,
       status: row.status,
       categoryId: row.category_id,
       categoryName,

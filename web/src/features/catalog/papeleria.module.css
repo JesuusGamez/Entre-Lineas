@@ -31,3 +31,7 @@
 .back span{font-size:18px;line-height:1}
 .back:hover{background:#302618;border-color:#b89251}
 .back:focus-visible{outline:2px solid #dcaf62;outline-offset:3px}
+
+.pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;margin:25px 0;color:#e4cfaa;font-size:13px}
+.pagination button{border:1px solid #6b5635;background:#211b13;color:#f2d9a6;border-radius:99px;padding:9px 15px;cursor:pointer}
+.pagination button:disabled{opacity:.4;cursor:default}
