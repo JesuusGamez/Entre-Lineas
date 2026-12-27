@@ -1,5 +1,6 @@
 "use server";
 
+import { isCategoryIcon } from "@/features/catalog/category-icons";
 import { revalidatePath, updateTag } from "next/cache";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -198,8 +199,9 @@ export async function createCategoryAction(_state: AdminActionState, formData: F
     if (uploadError) return failure("No se pudo subir la imagen de la categoría.");
   }
   const iconKey = String(formData.get("icon_key") ?? "generic");
-  if (!["diamond", "shirt", "gift", "balloons", "book", "craft", "generic"].includes(iconKey)) return failure("Selecciona un ícono válido.");
-  const { error } = await supabase.from("categories").insert({ parent_id: parentId || null, name, slug, description, image_path: imagePath, icon_key: parentId ? "generic" : iconKey, is_active: formData.get("availability") !== "coming_soon", show_on_home: !parentId && formData.get("show_on_home") === "on" });
+  if (!isCategoryIcon(iconKey)) return failure("Selecciona un ícono válido.");
+  const { data: lastRoot } = parentId ? { data: null } : await supabase.from("categories").select("sort_order").is("parent_id", null).order("sort_order", { ascending: false }).limit(1).maybeSingle();
+  const { error } = await supabase.from("categories").insert({ parent_id: parentId || null, name, slug, description, image_path: imagePath, icon_key: parentId ? "generic" : iconKey, sort_order: (lastRoot?.sort_order ?? -1) + 1, is_active: formData.get("availability") !== "coming_soon", show_on_home: !parentId && formData.get("show_on_home") === "on" });
   if (error?.code === "23505") return failure("Ya existe una categoría con ese nombre o identificador.");
   if (error) { if (imagePath) await supabase.storage.from("product-images").remove([imagePath]); return failure("No se pudo guardar la categoría."); }
   updateTag("catalog");
@@ -216,7 +218,7 @@ export async function updateCategoryAction(_state: AdminActionState, formData: F
   const description = String(formData.get("description") ?? "").trim();
   const iconKey = String(formData.get("icon_key") ?? "generic");
   if (!id || name.length < 2 || name.length > 80 || description.length > 300) return failure("Revisa el nombre y la descripción de la categoría.");
-  if (!["diamond", "shirt", "gift", "balloons", "book", "craft", "generic"].includes(iconKey)) return failure("Selecciona un ícono válido.");
+  if (!isCategoryIcon(iconKey)) return failure("Selecciona un ícono válido.");
   const imageEntry = formData.get("image_file");
   let newImagePath: string | null = null;
   if (imageEntry instanceof File && imageEntry.size > 0) {
@@ -425,4 +427,25 @@ export async function deleteProductAction(_state: AdminActionState, formData: Fo
   if (gallery?.length) await supabase.storage.from("product-images").remove(gallery.filter((file) => file.id).map((file) => `galleries/${id}/${file.name}`));
   updateTag("catalog"); revalidatePath("/admin/products"); revalidatePath("/");
   return { message: "Producto eliminado.", success: true };
+}
+
+export async function reorderHomeCategoriesAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const supabase = await authorizedAdmin();
+  if (!supabase) return failure("Inicia sesión con una cuenta administradora.");
+  let ids: unknown;
+  try { ids = JSON.parse(String(formData.get("category_order") ?? "")); }
+  catch { return failure("No se pudo leer el orden."); }
+  const { data: roots, error } = await supabase.from("categories").select("id").is("parent_id", null);
+  if (error || !roots || !Array.isArray(ids) || ids.length !== roots.length ||
+      new Set(ids).size !== roots.length || !ids.every((id) => typeof id === "string" && roots.some((root) => root.id === id))) {
+    return failure("Las categorías cambiaron. Recarga el panel e intenta nuevamente.");
+  }
+  const results = await Promise.all(ids.map((id: string, index: number) =>
+    supabase.from("categories").update({ sort_order: index }).eq("id", id).is("parent_id", null)
+  ));
+  updateTag("home-categories");
+  revalidatePath("/");
+  revalidatePath("/admin");
+  if (results.some((result) => result.error)) return failure("No se pudo guardar el orden completo. Intenta nuevamente.");
+  return { success: true, message: "Orden de categorías guardado." };
 }

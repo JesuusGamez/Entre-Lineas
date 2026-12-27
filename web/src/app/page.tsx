@@ -1,5 +1,6 @@
 "use client";
 
+import { CategoryIcon } from "@/features/catalog/CategoryIcon";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,8 +9,7 @@ import { PapeleriaPage } from "@/features/catalog/PapeleriaPage";
 import { loadActiveHomeCategories, loadAvailableCategories, loadHomeSlides, type HomeCategory, type HomeSlide, type MenuCategory } from "@/features/catalog/actions";
 import { useShopState } from "@/features/shop/ShopStateProvider";
 import { NotificationBell } from "@/features/shop/NotificationBell";
-import { FaBarcode, FaBookOpen, FaCopy, FaCreditCard, FaEnvelope, FaGem, FaGift, FaHeadset, FaHome, FaImage, FaInfoCircle, FaInstagram, FaMagic, FaPaintBrush, FaPrint, FaShapes, FaShieldAlt, FaStar, FaTag, FaTruck, FaTshirt, FaWhatsapp } from "react-icons/fa";
-import { GiBalloons } from "react-icons/gi";
+import { FaBarcode, FaCopy, FaCreditCard, FaEnvelope, FaGift, FaHeadset, FaHome, FaImage, FaInfoCircle, FaInstagram, FaMagic, FaPrint, FaShapes, FaShieldAlt, FaStar, FaTag, FaTruck, FaWhatsapp } from "react-icons/fa";
 import type { IconType } from "react-icons";
 import styles from "./page.module.css";
 
@@ -28,8 +28,6 @@ const categories = [
 ];
 const services = ["Impresión", "Fotocopias", "Escaneo", "Impresión de imágenes y fotografías", "Stickers personalizados"];
 
-const categoryIcons: Record<string, IconType> = { diamond: FaGem, shirt: FaTshirt, gift: FaGift, balloons: GiBalloons, book: FaBookOpen, craft: FaPaintBrush };
-function CategoryIcon({ kind }: { kind: string }) { const Icon = categoryIcons[kind] ?? FaShapes; return <Icon aria-hidden="true"/>; }
 
 const serviceIcons = [FaPrint, FaCopy, FaBarcode, FaImage, FaMagic];
 function ServiceIcon({ kind }: { kind: number }) { const Icon = serviceIcons[kind] ?? FaPrint; return <Icon aria-hidden="true"/>; }

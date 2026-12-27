@@ -70,10 +70,9 @@ export function PapeleriaPage({ onBack, backHref, initialSearchQuery = "", initi
 
   return (
     <main className={styles.page}>
-      {backHref ? <Link className={styles.back} href={backHref}>← Volver al inicio</Link> : <button className={styles.back} type="button" onClick={onBack}>← Volver al inicio</button>}
+      {backHref ? <Link className={styles.back} href={backHref}><span aria-hidden="true">←</span> Volver al inicio</Link> : <button className={styles.back} type="button" onClick={onBack}><span aria-hidden="true">←</span> Volver al inicio</button>}
       <div className={styles.catalogHeading}>
         <div>
-          <p className={styles.eyebrow}>ENTRE LÍNEAS · CONCEPT STORE</p>
           <h1>{categoryTitle}</h1>
           <p className={styles.intro}>{categoryTitle === "Papelería" ? "Ideas, organización y pequeños detalles para acompañar tus días." : "Explora los productos disponibles en esta categoría."}</p>
         </div>
