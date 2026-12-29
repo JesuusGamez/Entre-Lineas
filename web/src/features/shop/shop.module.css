@@ -13,3 +13,9 @@
 
 .paymentQrCard{display:flex;align-items:center;gap:16px;padding:14px;border:1px solid #55442c;border-radius:12px;background:linear-gradient(130deg,#211d17,#161410)}.paymentQrImage{display:block;width:min(220px,45%);height:auto;flex:none;border-radius:9px;background:#fff}.paymentQrCopy{display:grid;gap:7px}.paymentQrCopy strong{color:#f2d9a6;font-size:15px}.paymentQrCopy p{margin:0;color:#c8beae;font-size:11px;line-height:1.5}.paymentQrCopy small{color:#d8c49f;font-size:10px;line-height:1.5}
 .zonePicker{display:grid;gap:10px}.checkoutBox .zonePicker label{display:grid;gap:6px;align-items:stretch}.zonePicker small{color:#aaa298;font-size:11px}.zonePicker button{justify-self:start;border:0;background:none;color:#e4cfaa;text-decoration:underline;font-size:11px;cursor:pointer}
+
+.zoneCombobox{position:relative;display:grid;gap:6px;min-width:0}
+.zoneOptions{position:absolute;z-index:15;top:100%;left:0;right:0;max-height:230px;overflow-y:auto;margin:4px 0 0;padding:4px;list-style:none;border:1px solid #725b35;border-radius:9px;background:#191714;box-shadow:0 12px 26px #0008}
+.zoneOptions li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 9px;border-radius:6px;color:#eee4d4;font-size:13px;cursor:pointer}
+.zoneOptions li:hover,.zoneOptionActive{background:#352a1a}
+.zoneOptions small{white-space:nowrap;color:#d8bf8b}
