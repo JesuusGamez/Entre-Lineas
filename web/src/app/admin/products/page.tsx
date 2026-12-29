@@ -63,7 +63,7 @@ export default async function AdminProductsPage() {
       stock: row.stock,
       unlimitedStock: Boolean(row.unlimited_stock),
       imagePath,
-      imageUrl: imagePath ? imagePath.startsWith("/images/kintsugi/") ? imagePath : supabase.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl : null,
+      imageUrl: imagePath ? imagePath.startsWith("/images/") ? imagePath : supabase.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl : null,
       status: row.status,
       categoryId: row.category_id,
       categoryName,

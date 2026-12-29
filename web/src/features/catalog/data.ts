@@ -89,7 +89,7 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
     const originalPrice = Number(row.price);
     const imagePath = row.image_path as string | null;
     const imageUrl = imagePath
-      ? imagePath.startsWith("/images/kintsugi/") ? imagePath : supabase.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl
+      ? imagePath.startsWith("/images/") ? imagePath : supabase.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl
       : null;
     return {
       id: row.id,

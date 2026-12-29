@@ -392,7 +392,7 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   }
   if (newImagePath && oldProduct?.image_path && !oldProduct.image_path.startsWith("/images/")) await supabase.storage.from("product-images").remove([oldProduct.image_path]);
   const removedGallery = formData.getAll("remove_gallery").map(String).filter((path) => path.startsWith(`galleries/${productId}/`) && !path.slice(`galleries/${productId}/`.length).includes("/"));
-  const removedLocalGallery = formData.getAll("remove_gallery").map(String).filter((path) => path.startsWith("/images/kintsugi/"));
+  const removedLocalGallery = formData.getAll("remove_gallery").map(String).filter((path) => path.startsWith("/images/"));
   if (removedLocalGallery.length) {
     const { data: localProduct } = await supabase.from("products").select("catalog_gallery").eq("id", productId).maybeSingle();
     await supabase.from("products").update({ catalog_gallery: (localProduct?.catalog_gallery ?? []).filter((path: string) => !removedLocalGallery.includes(path)) }).eq("id", productId);
