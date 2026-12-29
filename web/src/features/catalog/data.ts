@@ -15,6 +15,7 @@ export type CatalogProduct = {
   unlimitedStock?: boolean;
   quoteRequired: boolean;
   leadBusinessDays: number;
+  deliveryAvailable: boolean;
   categoryName: string;
   categorySlug: string;
   rootCategorySlug: string | null;
@@ -63,7 +64,7 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
   });
   const { data, error } = await supabase
     .from("products")
-    .select("id,name,description,variant_label,price,discount_percent,currency,stock,unlimited_stock,quote_required,lead_business_days,image_path,customization_enabled,customization_fields,customization_image_required,categories!inner(id,name,slug,parent_id,discount_percent,is_active)")
+    .select("id,name,description,variant_label,price,discount_percent,currency,stock,unlimited_stock,quote_required,lead_business_days,delivery_available,image_path,customization_enabled,customization_fields,customization_image_required,categories!inner(id,name,slug,parent_id,discount_percent,is_active)")
     .eq("status", "active")
     .eq("categories.is_active", true)
     .order("sort_order", { ascending: true })
@@ -106,6 +107,7 @@ async function getCachedCatalogProducts(url: string, publishableKey: string): Pr
       unlimitedStock: Boolean(row.unlimited_stock),
       quoteRequired: Boolean(row.quote_required || row.customization_enabled),
       leadBusinessDays: Number(row.lead_business_days ?? 0),
+      deliveryAvailable: row.delivery_available !== false,
       categoryName: category.name,
       categorySlug: category.slug,
       rootCategorySlug: root?.slug ?? category.slug,

@@ -15,7 +15,7 @@ export type CategoryParent = { id: string; name: string; depth: number };
 export type AdminProduct = {
   id: string; name: string; description: string; price: number; discountPercent: number; currency: string;
   variantLabel: string;
-  stock: number; unlimitedStock: boolean; quoteRequired: boolean; leadBusinessDays: number; imagePath: string | null; imageUrl: string | null; status: string;
+  stock: number; unlimitedStock: boolean; quoteRequired: boolean; leadBusinessDays: number; deliveryAvailable: boolean; imagePath: string | null; imageUrl: string | null; status: string;
   categoryId: string; categoryName: string; rootCategoryId: string; rootCategoryName: string; secondaryCategoryId: string | null; secondaryCategoryName: string | null; categoryPath: string;
   customizationEnabled: boolean; customizationFields: string[]; customizationImageRequired: boolean;
   designs: { name: string; stock: number; price?: number | null }[];
@@ -61,7 +61,7 @@ function ProductEditor({ product, categories }: { product: AdminProduct; categor
       <label>Presentación<input name="variant_label" defaultValue={product.variantLabel} maxLength={100}/></label>
       <label className={styles.checkLabel}><input type="checkbox" name="quote_required" checked={quote || customizable} disabled={customizable} onChange={(event) => setQuote(event.target.checked)}/> Precio a cotizar por WhatsApp</label>
       {quote || customizable ? <input type="hidden" name="price" value="0"/> : <label>Precio original (COP)<input type="number" name="price" min="0" step="1" defaultValue={product.price} required/></label>}
-      <DeliveryTime initialDays={product.leadBusinessDays}/>
+      <DeliveryTime initialDays={product.leadBusinessDays} initiallyAvailable={product.deliveryAvailable}/>
       <StockMode unlimited={unlimited} onChange={setUnlimited}/>
       {hasVariants || unlimited ? <input type="hidden" name="stock" value={product.stock}/> : <label>Inventario<input type="number" name="stock" min="0" step="1" defaultValue={product.stock} required/></label>}
       <fieldset className={`${styles.choiceFieldset} ${styles.fullField}`}><legend>¿Tiene variantes o diseños?</legend><label><input type="radio" name="has_variants" value="yes" checked={hasVariants} onChange={() => setHasVariants(true)}/> Sí</label><label><input type="radio" name="has_variants" value="no" checked={!hasVariants} onChange={() => setHasVariants(false)}/> No</label></fieldset>

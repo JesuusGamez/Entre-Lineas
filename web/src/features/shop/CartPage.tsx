@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { FiTrash2 } from "react-icons/fi";
 import Image from "next/image";
 import { useEffect, useState } from "react";
 import { useShopState } from "./ShopStateProvider";
@@ -101,7 +102,7 @@ export function CartPage() {
         <div className={styles.itemInfo}><small>{item.categoryName}</small><h2>{item.name}</h2><strong>{money.format(item.price)}</strong></div>
         {item.variantLabel && <small>{item.variantLabel}</small>}<label className={styles.quantity}>Cantidad<input aria-label={`Cantidad de ${item.name}`} type="number" min="1" max={item.unlimitedStock ? 50 : item.stock} value={item.quantity} onChange={(event) => setQuantity(item.cartKey, Number(event.target.value))} /></label>
         <strong className={styles.subtotal}>{money.format(item.price * item.quantity)}</strong>
-        <button className={styles.remove} type="button" onClick={() => removeFromCart(item.cartKey)} aria-label={`Quitar ${item.name} del carrito`}>Quitar</button>
+        <button className={styles.remove} type="button" onClick={() => removeFromCart(item.cartKey)} aria-label={`Quitar ${item.name} del carrito`}><FiTrash2 aria-hidden="true"/> Quitar</button>
       </article>)}</div>
       {order ? <section className={styles.checkoutBox} aria-live="polite"><MocaPurchaseCelebration key={order.id}/><h3 role="status">¡Gracias por tu compra!</h3><p className={styles.eyebrow}>ESTADO DEL PEDIDO</p><h2>Pedido {order.id.slice(0, 8)}</h2><OrderStatusMessage status={order.status}/><p>Total: <strong>{money.format(order.total)}</strong></p>{order.status !== "pending" ? null : order.paymentMethod === "breb_transfer" ? <><p>Escanea el QR para transferir el total exacto. </p><div className={styles.paymentQrCard}><Image className={styles.paymentQrImage} src="/images/payments/breb-jesus-gamez.png" alt="QR de Bre-B para Jesús Gamez, llave @3022164230" width={380} height={580} priority/><div className={styles.paymentQrCopy}><strong>Paga con QR Bre-B</strong><p>Escanéalo desde tu aplicación bancaria o billetera compatible.</p><small>Destino: Jesús Gámez · Llave @3022164230</small></div></div><p className={styles.paymentNote}>También puedes enviar el dinero a cualquiera de estas llaves Bre-B.</p><div className={styles.paymentKeyList}>{["302 216 4230", "@3022164230", "300 908 5228", "@3009085228", "@NAK019", "@JQM354"].map((key) => <div className={styles.paymentKey} key={key}><strong>{key}</strong></div>)}</div><p className={styles.paymentNote}>Antes de confirmar el envío, revisa que el titular o receptor indicado por tu banco sea Jesús Gámez o Alison Matute.</p>{orderMessage && <p role="status">{orderMessage}</p>}<button className={styles.primary} type="button" onClick={reportTransfer} disabled={busy || transferReported}>{transferReported ? "Pago reportado" : busy ? "Enviando aviso…" : "Ya realicé el pago"}</button></> : null}{order.status === "pending" && <button className={styles.cancelOrder} type="button" onClick={cancelOrder} disabled={busy}>Cancelar la compra</button>}<p className={styles.checkoutNote}>El equipo revisará tu pedido. Consulta las actualizaciones en Notificaciones.</p><Link href="/notificaciones">Ver mis notificaciones →</Link></section> : <form className={styles.checkoutLayout} action={placeOrder}>
         <div className={styles.checkoutBox}>

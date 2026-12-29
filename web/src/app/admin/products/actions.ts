@@ -74,7 +74,8 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   const secondaryCategoryId = String(formData.get("secondary_category_id") ?? "").trim();
   const subcategoryId = String(formData.get("category_id") ?? "").trim();
   const quoteRequired = formData.get("quote_required") === "on" || formData.get("customization_enabled") === "yes";
-  const leadBusinessDays = Number(formData.get("lead_business_days") ?? 0);
+  const deliveryAvailable = formData.get("delivery_mode") !== "unavailable";
+  const leadBusinessDays = formData.get("delivery_mode") === "scheduled" ? Number(formData.get("lead_business_days") ?? 1) : 0;
   const price = quoteRequired ? 0 : Number(formData.get("price"));
   const discountPercent = Number(formData.get("discount_percent") ?? 0);
   const unlimitedStock = formData.get("stock_mode") === "unlimited";
@@ -92,7 +93,7 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   if (!parentCategoryId) return failure("Selecciona una categoría.");
   if (!Number.isFinite(price) || price < 0) return failure("Escribe un precio válido en pesos colombianos.");
   if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) return failure("El descuento debe estar entre 0 y 100%.");
-  if (!Number.isInteger(leadBusinessDays) || leadBusinessDays < 0 || leadBusinessDays > 365) return failure("El plazo debe estar entre 0 y 365 días hábiles.");
+  if (!Number.isInteger(leadBusinessDays) || leadBusinessDays < 0 || leadBusinessDays > 365) return failure("El plazo debe estar entre 0 y 365 días.");
   if (!Number.isInteger(stock) || stock < 0) return failure("La cantidad disponible debe ser un número entero igual o mayor que cero.");
   if (description.length > 1000 || variantLabel.length > 100) return failure("La descripción o presentación supera el límite permitido.");
   if (hasVariants && designs.length === 0) return failure("Agrega al menos una variante e indica cuántas unidades tienes de cada una.");
@@ -134,6 +135,7 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
     price,
     quote_required: quoteRequired,
     lead_business_days: leadBusinessDays,
+    delivery_available: deliveryAvailable,
     discount_percent: discountPercent,
     stock,
     unlimited_stock: unlimitedStock,
@@ -344,7 +346,8 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   const secondaryCategoryId = String(formData.get("secondary_category_id") ?? "").trim();
   const subcategoryId = String(formData.get("category_id") ?? "").trim();
   const quoteRequired = formData.get("quote_required") === "on" || formData.get("customization_enabled") === "yes";
-  const leadBusinessDays = Number(formData.get("lead_business_days") ?? 0);
+  const deliveryAvailable = formData.get("delivery_mode") !== "unavailable";
+  const leadBusinessDays = formData.get("delivery_mode") === "scheduled" ? Number(formData.get("lead_business_days") ?? 1) : 0;
   const price = quoteRequired ? 0 : Number(formData.get("price"));
   const discountPercent = formData.has("discount_percent") ? Number(formData.get("discount_percent")) : null;
   const unlimitedStock = formData.get("stock_mode") === "unlimited";
@@ -355,7 +358,7 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   const customizationImageRequired = false;
   if (!productId || name.length < 2 || name.length > 120 || description.length > 1000 || variantLabel.length > 100 || !parentCategoryId || !Number.isFinite(price) || price < 0) return failure("Revisa el nombre, categoría, descripción y precio del producto.");
   if (discountPercent !== null && (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100)) return failure("El descuento debe estar entre 0 y 100%.");
-  if (!Number.isInteger(leadBusinessDays) || leadBusinessDays < 0 || leadBusinessDays > 365) return failure("El plazo debe estar entre 0 y 365 días hábiles.");
+  if (!Number.isInteger(leadBusinessDays) || leadBusinessDays < 0 || leadBusinessDays > 365) return failure("El plazo debe estar entre 0 y 365 días.");
   if (!Number.isInteger(stock) || stock < 0) return failure("El inventario debe ser un número entero igual o mayor que cero.");
   if (hasVariants && designs.length === 0) return failure("Agrega al menos una variante e indica cuántas unidades tienes de cada una.");
   if (designs.length > 20 || designs.some((design) => !design.name || design.name.length > 100 || !Number.isInteger(design.stock) || design.stock < 0 || (design.price !== null && (!Number.isFinite(design.price) || design.price < 0 || !Number.isInteger(design.price)))) || new Set(designs.map((design) => design.name.toLocaleLowerCase("es"))).size !== designs.length) return failure("Revisa los diseños: escribe uno por línea como “Azul | 5”, con nombre único e inventario entero.");
@@ -375,7 +378,7 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
     if (uploadError) return failure("No se pudo subir la foto del producto.");
   }
   const { data: oldProduct } = await supabase.from("products").select("image_path").eq("id", productId).maybeSingle();
-  const updates: Record<string, string | number | boolean | string[]> = { category_id: categoryId, name, slug: slugify([name, variantLabel].filter(Boolean).join(" ")), description, variant_label: variantLabel, price, quote_required: quoteRequired, lead_business_days: leadBusinessDays, stock, unlimited_stock: unlimitedStock, status, customization_enabled: customizationEnabled, customization_fields: [], customization_image_required: false };
+  const updates: Record<string, string | number | boolean | string[]> = { category_id: categoryId, name, slug: slugify([name, variantLabel].filter(Boolean).join(" ")), description, variant_label: variantLabel, price, quote_required: quoteRequired, lead_business_days: leadBusinessDays, delivery_available: deliveryAvailable, stock, unlimited_stock: unlimitedStock, status, customization_enabled: customizationEnabled, customization_fields: [], customization_image_required: false };
   if (discountPercent !== null) updates.discount_percent = discountPercent;
   if (newImagePath) updates.image_path = newImagePath;
   const { error } = await supabase.from("products").update(updates).eq("id", productId);

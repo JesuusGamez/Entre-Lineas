@@ -30,8 +30,9 @@ export async function submitStoreOrder(input: {
   const lines = input.lines.map((line) => ({ product_id: line.productId, variant_id: line.variantId ?? null, quantity: Math.floor(Number(line.quantity)), customization_data: line.customizationData ?? {}, reference_path: line.referencePath ?? "" }));
   if (lines.some((line) => !/^[0-9a-f-]{36}$/i.test(line.product_id) || !Number.isInteger(line.quantity) || line.quantity < 1 || line.quantity > 50)) return { success: false, message: "Hay una cantidad o producto inválido en el carrito." };
   if (new Set(lines.map((line) => `${line.product_id}:${line.variant_id ?? "standard"}`)).size !== lines.length || lines.some((line) => (line.variant_id && !/^[0-9a-f-]{36}$/i.test(line.variant_id)) || Object.values(line.customization_data).some((value) => typeof value !== "string" || value.length > 200) || (line.reference_path && (!line.reference_path.startsWith(`${user.id}/`) || line.reference_path.length > 120)))) return { success: false, message: "Los datos de personalización no son válidos." };
-  const { data: products, error: productsError } = await supabase.from("products").select("id,quote_required,customization_enabled").in("id", lines.map((line) => line.product_id));
+  const { data: products, error: productsError } = await supabase.from("products").select("id,quote_required,customization_enabled,delivery_available").in("id", lines.map((line) => line.product_id));
   if (productsError || !products || products.length !== new Set(lines.map((line) => line.product_id)).size) return { success: false, message: "Uno de los productos ya no está disponible." };
+  if (products.some((product) => product.delivery_available === false)) return { success: false, message: "Uno de los productos no está disponible por el momento. Quítalo del carrito para continuar." };
   if (products.some((product) => product.quote_required || product.customization_enabled)) return { success: false, message: "Un producto requiere cotización por WhatsApp. Quítalo del carrito para continuar." };
   const { data, error } = await supabase.rpc("place_store_order", {
     p_lines: lines,

@@ -37,3 +37,5 @@
 .pagination button:disabled{opacity:.4;cursor:default}
 
 a.addToCart{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+
+.cartNotice{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:15px 0;padding:13px 16px;border:1px solid #9b793f;border-radius:12px;background:#292116;color:#f6e4bd}.cartNotice a,.cartLink{display:inline-flex;align-items:center;justify-content:center;background:linear-gradient(110deg,#f0cf8a,#cb9749);color:#21170b!important;font-weight:700;border-radius:999px;padding:10px 16px;text-decoration:none}.cartNotice button{margin-left:auto;background:none;border:0;color:#f2d9a6;font-size:21px;cursor:pointer}

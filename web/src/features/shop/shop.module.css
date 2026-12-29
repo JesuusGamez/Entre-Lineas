@@ -31,3 +31,5 @@
 .checkoutSummary>small{color:#b8a990;font-size:11px;line-height:1.5;margin-top:10px}
 .checkoutSubmit{grid-column:1;grid-row:2;justify-self:start;min-width:170px}
 @media(max-width:760px){.checkoutLayout{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:12px}.checkoutLayout .checkoutBox,.checkoutSummary,.checkoutSubmit{grid-column:1;grid-row:auto}.checkoutSummary{position:static;padding:16px}.checkoutSubmit{width:100%}}
+
+.item>.remove{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid #85584b;background:#30201b;color:#ffc4b2;border-radius:999px;text-decoration:none;font-size:12px;font-weight:700;padding:9px 13px;white-space:nowrap}.item>.remove svg{width:16px;height:16px}.item>.remove:hover{background:#482b23}

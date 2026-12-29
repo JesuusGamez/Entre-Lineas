@@ -28,6 +28,7 @@ export default async function NotificationsPage() {
     <UserNotificationLiveRefresh userId={user.id}/>
     <Link className={styles.back} href={profile?.role === "admin" ? "/admin" : "/"}>← {profile?.role === "admin" ? "Volver al panel" : "Volver a la tienda"}</Link>
     <p className={styles.eyebrow}>ENTRE LÍNEAS · AVISOS</p><h1>Notificaciones</h1>
+    <NotificationSoundToggle/>
     {profile?.role === "admin" && <section className={styles.adminReviewQueue} aria-labelledby="review-queue"><div className={styles.notificationHeading}><h2 id="review-queue">Pedidos que requieren revisión</h2><span>{(pendingOrders ?? []).filter((order) => order.payment_method === "cash_on_delivery" || order.payment_status === "pending_verification").length}</span></div>
       {(pendingOrders ?? []).filter((order) => order.payment_method === "cash_on_delivery" || order.payment_status === "pending_verification").length === 0 ? <p>No hay pedidos pendientes de aprobación.</p> : (pendingOrders ?? []).filter((order) => order.payment_method === "cash_on_delivery" || order.payment_status === "pending_verification").map((order) => <article className={styles.adminReviewOrder} key={order.id}>
         <div className={styles.userOrderHeading}><strong>Pedido {order.id.slice(0, 8)}</strong><span>{order.payment_method === "breb_transfer" ? "Transferencia por verificar" : "Contraentrega"}</span></div>

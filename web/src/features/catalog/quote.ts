@@ -3,5 +3,5 @@ export function quoteWhatsAppUrl(name: string) {
 }
 
 export function deliveryLabel(days: number) {
-  return days === 0 ? "Entrega inmediata" : "Entrega en " + days + (days === 1 ? " día hábil" : " días hábiles");
+  return days === 0 ? "Entrega inmediata" : "Entrega en " + days + (days === 1 ? " día" : " días");
 }
