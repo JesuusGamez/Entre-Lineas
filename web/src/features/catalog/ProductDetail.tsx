@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useShopState } from "@/features/shop/ShopStateProvider";
+import { deliveryLabel, quoteWhatsAppUrl } from "./quote";
 import type { CatalogProduct } from "./data";
 import styles from "./product-detail.module.css";
 
@@ -51,13 +52,13 @@ export function ProductDetail({ product, gallery, backCategory }: { product: Cat
       </section>
       <section className={styles.info}>
         <p className={styles.eyebrow}>{product.categoryName}</p><h1>{product.name}</h1>
-        {product.discountPercent > 0 && <p className={styles.original}><del>{money.format(originalPrice)}</del> · {product.discountPercent}% de descuento</p>}
-        <p className={styles.price}>{money.format(price)}</p>
+        {!product.quoteRequired && product.discountPercent > 0 && <p className={styles.original}><del>{money.format(originalPrice)}</del> · {product.discountPercent}% de descuento</p>}
+        <p className={styles.price}>{product.quoteRequired ? "Precio a cotizar" : money.format(price)}</p>
         {product.description && <div><h2>Descripción</h2><p>{product.description}</p></div>}
         {product.variantLabel && <p>Presentación · {product.variantLabel}</p>}
         {product.designs.length > 0 && <label className={styles.design}>Variante o diseño<select value={designId} onChange={(event) => selectDesign(event.target.value)}>{product.designs.map((item) => <option key={item.id} value={item.id} disabled={!product.unlimitedStock && item.stock < 1}>{item.name}{product.unlimitedStock ? " · Al pedido" : item.stock < 1 ? " · Agotado" : ` · ${item.stock} disponibles`}</option>)}</select></label>}
-        <p>{product.unlimitedStock ? "Disponible al pedido" : available > 0 ? `${available} unidades disponibles` : "Producto agotado"}</p>
-        <div className={styles.actions}><button type="button" disabled={!product.unlimitedStock && available < 1} onClick={() => void addToCart()}>Agregar al carrito</button><button type="button" className={styles.favorite} onClick={() => shop.toggleFavorite(product)}>{shop.isFavorite(product.id) ? "♥ Guardado" : "♡ Favorito"}</button></div>
+        <p>{product.quoteRequired ? "Cotiza tu diseño por WhatsApp" : !product.unlimitedStock && available < 1 ? "Producto agotado" : deliveryLabel(product.leadBusinessDays)}</p>
+        <div className={styles.actions}>{product.quoteRequired ? <a className={styles.quoteButton} href={quoteWhatsAppUrl(product.name)} target="_blank" rel="noreferrer">Contactar a WhatsApp</a> : <button type="button" disabled={!product.unlimitedStock && available < 1} onClick={() => void addToCart()}>Agregar al carrito</button>}<button type="button" className={styles.favorite} onClick={() => shop.toggleFavorite(product)}>{shop.isFavorite(product.id) ? "♥ Guardado" : "♡ Favorito"}</button></div>
         {message && <p role="status">{message} {message.startsWith("Inicia") ? <Link href="/auth">Iniciar sesión</Link> : <Link href="/carrito">Ver carrito</Link>}</p>}
         <Link className={styles.back} href={backHref}>Seguir explorando</Link>
       </section>

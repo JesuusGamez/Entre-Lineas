@@ -35,3 +35,5 @@
 .pagination{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;margin:25px 0;color:#e4cfaa;font-size:13px}
 .pagination button{border:1px solid #6b5635;background:#211b13;color:#f2d9a6;border-radius:99px;padding:9px 15px;cursor:pointer}
 .pagination button:disabled{opacity:.4;cursor:default}
+
+a.addToCart{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}

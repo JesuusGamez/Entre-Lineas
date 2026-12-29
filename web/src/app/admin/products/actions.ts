@@ -22,6 +22,23 @@ function slugify(value: string) {
     .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 }
 
+async function resolveProductCategory(supabase: NonNullable<Awaited<ReturnType<typeof authorizedAdmin>>>, rootId: string, secondaryId: string, leafId: string) {
+  const { data: rows, error } = await supabase.from("categories").select("id,parent_id,is_active").in("id", [rootId, secondaryId, leafId].filter(Boolean));
+  if (error) return null;
+  const root = rows?.find((row) => row.id === rootId && !row.parent_id && row.is_active);
+  if (!root) return null;
+  const secondary = rows?.find((row) => row.id === secondaryId && row.parent_id === rootId && row.is_active);
+  if (secondaryId && !secondary) return null;
+  if (!leafId) return secondary?.id ?? root.id;
+  const leaf = rows?.find((row) => row.id === leafId && row.is_active);
+  if (!leaf) return null;
+  if (secondaryId) return leaf.parent_id === secondaryId ? leaf.id : null;
+  if (leaf.parent_id === rootId) return leaf.id;
+  if (!leaf.parent_id) return null;
+  const { data: parent } = await supabase.from("categories").select("parent_id,is_active").eq("id", leaf.parent_id).maybeSingle();
+  return parent?.parent_id === rootId && parent.is_active ? leaf.id : null;
+}
+
 function parseDesigns(formData: FormData) {
   const raw = String(formData.get("designs") ?? "");
   return raw.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
@@ -56,7 +73,9 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   const parentCategoryId = String(formData.get("parent_category_id") ?? "").trim();
   const secondaryCategoryId = String(formData.get("secondary_category_id") ?? "").trim();
   const subcategoryId = String(formData.get("category_id") ?? "").trim();
-  const price = Number(formData.get("price"));
+  const quoteRequired = formData.get("quote_required") === "on" || formData.get("customization_enabled") === "yes";
+  const leadBusinessDays = Number(formData.get("lead_business_days") ?? 0);
+  const price = quoteRequired ? 0 : Number(formData.get("price"));
   const discountPercent = Number(formData.get("discount_percent") ?? 0);
   const unlimitedStock = formData.get("stock_mode") === "unlimited";
   const stock = Number(formData.get("stock") ?? 0);
@@ -65,14 +84,15 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   const designs = hasVariants ? parseDesigns(formData) : [];
   const isActive = formData.get("is_active") === "on";
   const customizationEnabled = formData.get("customization_enabled") === "yes";
-  const customizationFields = String(formData.get("customization_fields") ?? "").split(/\r?\n/).map((field) => field.trim()).filter(Boolean);
-  const customizationImageRequired = formData.get("customization_image_required") === "on";
+  const customizationFields: string[] = [];
+  const customizationImageRequired = false;
   const imageEntry = formData.get("image_file");
 
   if (name.length < 2 || name.length > 120) return failure("El nombre debe tener entre 2 y 120 caracteres.");
   if (!parentCategoryId) return failure("Selecciona una categoría.");
   if (!Number.isFinite(price) || price < 0) return failure("Escribe un precio válido en pesos colombianos.");
   if (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100) return failure("El descuento debe estar entre 0 y 100%.");
+  if (!Number.isInteger(leadBusinessDays) || leadBusinessDays < 0 || leadBusinessDays > 365) return failure("El plazo debe estar entre 0 y 365 días hábiles.");
   if (!Number.isInteger(stock) || stock < 0) return failure("La cantidad disponible debe ser un número entero igual o mayor que cero.");
   if (description.length > 1000 || variantLabel.length > 100) return failure("La descripción o presentación supera el límite permitido.");
   if (hasVariants && designs.length === 0) return failure("Agrega al menos una variante e indica cuántas unidades tienes de cada una.");
@@ -80,27 +100,8 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
   if (customizationFields.length > 8 || customizationFields.some((field) => field.length > 60)) return failure("Usa hasta ocho preguntas de personalización, de máximo 60 caracteres cada una.");
   if (!customizationEnabled && (customizationFields.length || customizationImageRequired)) return failure("Activa la personalización antes de configurar sus requisitos.");
 
-  const { data: rootCategory, error: rootError } = await supabase.from("categories").select("id,parent_id,is_active").eq("id", parentCategoryId).maybeSingle();
-  if (rootError) {
-    console.error("[admin/products] Error al verificar categoría principal", { code: rootError.code, message: rootError.message });
-    return failure("No pudimos validar la categoría. Actualiza la página y vuelve a intentarlo.");
-  }
-  if (!rootCategory || rootCategory.parent_id || !rootCategory.is_active) return failure("Selecciona una categoría principal disponible.");
-  let categoryId = parentCategoryId;
-  if (secondaryCategoryId) {
-    const { data: secondary, error: secondaryError } = await supabase.from("categories").select("id").eq("id", secondaryCategoryId).eq("parent_id", parentCategoryId).eq("is_active", true).maybeSingle();
-    if (secondaryError) return failure("No pudimos validar la categoría secundaria. Actualiza la página y vuelve a intentarlo.");
-    if (!secondary) return failure("La categoría secundaria no corresponde a la categoría principal seleccionada.");
-    categoryId = secondary.id;
-    if (subcategoryId) {
-      const { data: category, error: categoryError } = await supabase.from("categories").select("id").eq("id", subcategoryId).eq("parent_id", secondaryCategoryId).eq("is_active", true).maybeSingle();
-      if (categoryError) return failure("No pudimos validar la subcategoría. Actualiza la página y vuelve a intentarlo.");
-      if (!category) return failure("La subcategoría no corresponde a la categoría secundaria seleccionada.");
-      categoryId = category.id;
-    }
-  } else if (subcategoryId) {
-    return failure("Selecciona primero una categoría secundaria para usar una subcategoría.");
-  }
+  const categoryId = await resolveProductCategory(supabase, parentCategoryId, secondaryCategoryId, subcategoryId);
+  if (!categoryId) return failure("Selecciona una categoría y subcategoría válidas.");
 
   const slug = slugify([name, variantLabel].filter(Boolean).join(" "));
   if (!slug) return failure("El nombre debe incluir letras o números para identificar el producto.");
@@ -131,13 +132,15 @@ export async function createProductAction(_state: AdminActionState, formData: Fo
     description,
     variant_label: variantLabel,
     price,
+    quote_required: quoteRequired,
+    lead_business_days: leadBusinessDays,
     discount_percent: discountPercent,
     stock,
     unlimited_stock: unlimitedStock,
     image_path: imagePath,
     customization_enabled: customizationEnabled,
-    customization_fields: customizationEnabled ? customizationFields : [],
-    customization_image_required: customizationEnabled && customizationImageRequired,
+    customization_fields: [],
+    customization_image_required: false,
     status: isActive ? "active" : "draft",
   }).select("id").single();
   if (error?.code === "23505") {
@@ -340,36 +343,26 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
   const parentCategoryId = String(formData.get("parent_category_id") ?? "").trim();
   const secondaryCategoryId = String(formData.get("secondary_category_id") ?? "").trim();
   const subcategoryId = String(formData.get("category_id") ?? "").trim();
-  const price = Number(formData.get("price"));
+  const quoteRequired = formData.get("quote_required") === "on" || formData.get("customization_enabled") === "yes";
+  const leadBusinessDays = Number(formData.get("lead_business_days") ?? 0);
+  const price = quoteRequired ? 0 : Number(formData.get("price"));
   const discountPercent = formData.has("discount_percent") ? Number(formData.get("discount_percent")) : null;
   const unlimitedStock = formData.get("stock_mode") === "unlimited";
   const stock = Number(formData.get("stock") ?? 0);
   const status = String(formData.get("status") ?? "");
   const customizationEnabled = formData.get("customization_enabled") === "yes";
-  const customizationFields = String(formData.get("customization_fields") ?? "").split(/\r?\n/).map((field) => field.trim()).filter(Boolean);
-  const customizationImageRequired = formData.get("customization_image_required") === "on";
+  const customizationFields: string[] = [];
+  const customizationImageRequired = false;
   if (!productId || name.length < 2 || name.length > 120 || description.length > 1000 || variantLabel.length > 100 || !parentCategoryId || !Number.isFinite(price) || price < 0) return failure("Revisa el nombre, categoría, descripción y precio del producto.");
   if (discountPercent !== null && (!Number.isFinite(discountPercent) || discountPercent < 0 || discountPercent > 100)) return failure("El descuento debe estar entre 0 y 100%.");
+  if (!Number.isInteger(leadBusinessDays) || leadBusinessDays < 0 || leadBusinessDays > 365) return failure("El plazo debe estar entre 0 y 365 días hábiles.");
   if (!Number.isInteger(stock) || stock < 0) return failure("El inventario debe ser un número entero igual o mayor que cero.");
   if (hasVariants && designs.length === 0) return failure("Agrega al menos una variante e indica cuántas unidades tienes de cada una.");
   if (designs.length > 20 || designs.some((design) => !design.name || design.name.length > 100 || !Number.isInteger(design.stock) || design.stock < 0 || (design.price !== null && (!Number.isFinite(design.price) || design.price < 0 || !Number.isInteger(design.price)))) || new Set(designs.map((design) => design.name.toLocaleLowerCase("es"))).size !== designs.length) return failure("Revisa los diseños: escribe uno por línea como “Azul | 5”, con nombre único e inventario entero.");
   if (customizationFields.length > 8 || customizationFields.some((field) => field.length > 60)) return failure("Usa hasta ocho preguntas de personalización, de máximo 60 caracteres cada una.");
   if (!["active", "draft", "archived"].includes(status)) return failure("Elige un estado válido.");
-  const { data: rootCategory } = await supabase.from("categories").select("id,parent_id,is_active").eq("id", parentCategoryId).maybeSingle();
-  if (!rootCategory || rootCategory.parent_id) return failure("Selecciona una categoría principal válida.");
-  let categoryId = parentCategoryId;
-  if (secondaryCategoryId) {
-    const { data: secondary } = await supabase.from("categories").select("id").eq("id", secondaryCategoryId).eq("parent_id", parentCategoryId).maybeSingle();
-    if (!secondary) return failure("La categoría secundaria no corresponde a la categoría principal seleccionada.");
-    categoryId = secondary.id;
-    if (subcategoryId) {
-      const { data: category } = await supabase.from("categories").select("id").eq("id", subcategoryId).eq("parent_id", secondaryCategoryId).maybeSingle();
-      if (!category) return failure("La subcategoría no corresponde a la categoría secundaria seleccionada.");
-      categoryId = category.id;
-    }
-  } else if (subcategoryId) {
-    return failure("Selecciona primero una categoría secundaria para usar una subcategoría.");
-  }
+  const categoryId = await resolveProductCategory(supabase, parentCategoryId, secondaryCategoryId, subcategoryId);
+  if (!categoryId) return failure("Selecciona una categoría y subcategoría válidas.");
   const imageEntry = formData.get("image_file");
   let newImagePath: string | undefined;
   if (imageEntry instanceof File && imageEntry.size > 0) {
@@ -382,7 +375,7 @@ export async function updateProductAction(_state: AdminActionState, formData: Fo
     if (uploadError) return failure("No se pudo subir la foto del producto.");
   }
   const { data: oldProduct } = await supabase.from("products").select("image_path").eq("id", productId).maybeSingle();
-  const updates: Record<string, string | number | boolean | string[]> = { category_id: categoryId, name, slug: slugify([name, variantLabel].filter(Boolean).join(" ")), description, variant_label: variantLabel, price, stock, unlimited_stock: unlimitedStock, status, customization_enabled: customizationEnabled, customization_fields: customizationEnabled ? customizationFields : [], customization_image_required: customizationEnabled && customizationImageRequired };
+  const updates: Record<string, string | number | boolean | string[]> = { category_id: categoryId, name, slug: slugify([name, variantLabel].filter(Boolean).join(" ")), description, variant_label: variantLabel, price, quote_required: quoteRequired, lead_business_days: leadBusinessDays, stock, unlimited_stock: unlimitedStock, status, customization_enabled: customizationEnabled, customization_fields: [], customization_image_required: false };
   if (discountPercent !== null) updates.discount_percent = discountPercent;
   if (newImagePath) updates.image_path = newImagePath;
   const { error } = await supabase.from("products").update(updates).eq("id", productId);

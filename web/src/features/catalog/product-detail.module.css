@@ -23,3 +23,5 @@
 .actions button:first-child{border:0;border-radius:99px;padding:12px 20px;background:linear-gradient(110deg,#f0cf8a,#cb9749);color:#21170b;font-weight:700;cursor:pointer}
 .actions button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:760px){.layout{grid-template-columns:minmax(0,1fr)}.page{padding-top:18px}}
+
+.quoteButton{display:inline-flex;align-items:center;justify-content:center;padding:12px 20px;border-radius:999px;background:#e4bd71;color:#17120b;text-decoration:none;font-weight:700}

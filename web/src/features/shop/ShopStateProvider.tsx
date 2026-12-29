@@ -71,6 +71,7 @@ export function ShopStateProvider({ children }: { children: ReactNode }) {
     ...data,
     cartCount: data.cart.reduce((total, item) => total + item.quantity, 0),
     addToCart(product, designId) {
+      if (product.quoteRequired || product.customizationEnabled) return;
       const design = designId ? product.designs.find((item) => item.id === designId) : undefined;
       const stock = design ? design.stock : product.designs.length ? 0 : product.stock;
       if ((!product.unlimitedStock && stock < 1) || (product.designs.length > 0 && !design)) return;

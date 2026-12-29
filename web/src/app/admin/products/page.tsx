@@ -27,7 +27,7 @@ export default async function AdminProductsPage() {
   </main>;
 
   const [{ data: rows, error }, { data: categories }, { data: variantRows }] = await Promise.all([
-    supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,unlimited_stock,image_path,catalog_gallery,status,category_id,customization_enabled,customization_fields,customization_image_required,categories(id,name,slug,parent_id)").order("created_at", { ascending: false }),
+    supabase.from("products").select("id,name,description,variant_label,price,discount_percent,currency,stock,unlimited_stock,quote_required,lead_business_days,image_path,catalog_gallery,status,category_id,customization_enabled,customization_fields,customization_image_required,categories(id,name,slug,parent_id)").order("created_at", { ascending: false }),
     supabase.from("categories").select("id,name,parent_id,is_active").order("sort_order").order("name"),
     supabase.from("product_variants").select("product_id,name,stock,price").order("sort_order").order("name"),
   ]);
@@ -62,6 +62,8 @@ export default async function AdminProductsPage() {
       currency: row.currency,
       stock: row.stock,
       unlimitedStock: Boolean(row.unlimited_stock),
+      quoteRequired: Boolean(row.quote_required),
+      leadBusinessDays: Number(row.lead_business_days ?? 0),
       imagePath,
       imageUrl: imagePath ? imagePath.startsWith("/images/") ? imagePath : supabase.storage.from("product-images").getPublicUrl(imagePath).data.publicUrl : null,
       status: row.status,
