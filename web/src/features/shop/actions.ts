@@ -40,7 +40,7 @@ export async function submitStoreOrder(input: {
   });
   if (error || typeof data !== "string") {
     const detail = error?.message ?? "";
-    const message = detail.includes("insufficient_stock") ? "No hay suficiente inventario para uno de los productos. Actualiza el carrito e inténtalo otra vez."
+    const message = detail.includes("insufficient_stock") ? "Uno de los productos ya no tiene la cantidad solicitada. Actualiza el carrito e inténtalo otra vez."
       : detail.includes("product_unavailable") || detail.includes("variant_unavailable") ? "Uno de los productos o diseños ya no está disponible. Actualiza el carrito."
         : detail.includes("insufficient_variant_stock") ? "Ese diseño se acaba de agotar. Elige otro diseño o actualiza el carrito."
           : detail.includes("variant_required") ? "Elige un diseño disponible para este producto."
@@ -69,4 +69,14 @@ export async function cancelOrderAction(orderId: string): Promise<string> {
   if (currentOrder?.payment_status === "pending_verification") return "Tu transferencia está en revisión y el equipo ya recibió el aviso. Escríbenos para pedir la cancelación; no cancelamos automáticamente un pago reportado.";
   const { error } = await supabase.rpc("customer_cancel_order", { p_order_id: orderId });
   return error ? "No se pudo cancelar. Puede que el pedido ya haya sido confirmado." : "El pedido se canceló. No se descontó inventario.";
+}
+
+export async function loadOrderProgress(id: string): Promise<string | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const db = await createSupabaseServerClient();
+  if (!db) return null;
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return null;
+  const { data } = await db.from("orders").select("status").eq("id", id).eq("user_id", user.id).maybeSingle();
+  return data?.status ?? null;
 }

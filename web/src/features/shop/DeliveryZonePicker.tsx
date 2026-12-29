@@ -8,7 +8,7 @@ const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u0
 const money = new Intl.NumberFormat("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
 const feeLabel = (fee: number) => Number(fee) === 0 ? "Envío gratis" : money.format(Number(fee));
 
-export function DeliveryZonePicker({ zones }: { zones: DeliveryZone[] }) {
+export function DeliveryZonePicker({ zones, onSelectionChange }: { zones: DeliveryZone[]; onSelectionChange?: (zone: DeliveryZone | null) => void }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -20,6 +20,7 @@ export function DeliveryZonePicker({ zones }: { zones: DeliveryZone[] }) {
 
   function select(zone: DeliveryZone) {
     setSelectedId(zone.id);
+    onSelectionChange?.(zone);
     setQuery(zone.name);
     setOpen(false);
     setActive(-1);
@@ -55,7 +56,7 @@ export function DeliveryZonePicker({ zones }: { zones: DeliveryZone[] }) {
         onChange={event => {
           const value = event.target.value;
           const exact = zones.find(zone => normalize(zone.name) === normalize(value));
-          setQuery(value); setSelectedId(exact?.id ?? ""); setOpen(true); setActive(-1);
+          setQuery(value); setSelectedId(exact?.id ?? ""); onSelectionChange?.(exact ?? null); setOpen(true); setActive(-1);
           event.target.setCustomValidity(value && !exact ? "Selecciona una zona de las sugerencias." : "");
         }}/>
       {open && matching.length > 0 && <ul id={id + "-list"} role="listbox" className={styles.zoneOptions}>

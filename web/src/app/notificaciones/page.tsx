@@ -4,6 +4,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { clearNotificationHistoryAction, markNotificationReadAction } from "@/features/shop/notification-actions";
 import { NotificationSoundToggle } from "@/features/shop/NotificationSound";
 import { UserNotificationLiveRefresh } from "@/features/shop/UserNotificationLiveRefresh";
+import { OrderStatusMessage } from "@/features/shop/OrderStatusMessage";
 import { UserOrderActions } from "@/features/shop/UserOrderActions";
 import styles from "@/features/shop/shop.module.css";
 import { OrderReviewForm } from "@/app/admin/OrderActions";
@@ -30,7 +31,8 @@ export default async function NotificationsPage() {
     {profile?.role === "admin" && <section className={styles.adminReviewQueue} aria-labelledby="review-queue"><div className={styles.notificationHeading}><h2 id="review-queue">Pedidos que requieren revisión</h2><span>{(pendingOrders ?? []).filter((order) => order.payment_method === "cash_on_delivery" || order.payment_status === "pending_verification").length}</span></div>
       {(pendingOrders ?? []).filter((order) => order.payment_method === "cash_on_delivery" || order.payment_status === "pending_verification").length === 0 ? <p>No hay pedidos pendientes de aprobación.</p> : (pendingOrders ?? []).filter((order) => order.payment_method === "cash_on_delivery" || order.payment_status === "pending_verification").map((order) => <article className={styles.adminReviewOrder} key={order.id}>
         <div className={styles.userOrderHeading}><strong>Pedido {order.id.slice(0, 8)}</strong><span>{order.payment_method === "breb_transfer" ? "Transferencia por verificar" : "Contraentrega"}</span></div>
-        <strong className={styles.orderTotal}>{Number(order.total).toLocaleString("es-CO")} COP</strong>
+        <OrderStatusMessage status={order.status}/>
+      <strong className={styles.orderTotal}>{Number(order.total).toLocaleString("es-CO")} COP</strong>
         <p>{order.customer_name} · {order.customer_phone}</p>
         <p>{(orderItems ?? []).filter((item) => item.order_id === order.id).map((item) => `${item.product_name}${item.variant_label ? ` (${item.variant_label})` : ""} × ${item.quantity}`).join(" · ")}</p>
         <small>{new Date(order.created_at).toLocaleString("es-CO")}</small>
@@ -39,6 +41,7 @@ export default async function NotificationsPage() {
     </section>}
     <section className={styles.userOrders} aria-labelledby="mis-pedidos"><h2 id="mis-pedidos">Mis pedidos</h2>{(orders ?? []).length === 0 ? <p>Aún no has hecho pedidos.</p> : (orders ?? []).map((order) => <article className={styles.userOrder} key={order.id}>
       <div className={styles.userOrderHeading}><strong>Pedido {order.id.slice(0, 8)}</strong><span>{order.status === "cancelled" ? "Cancelado" : order.status === "delivered" ? "Entregado" : order.status === "shipped" ? "En camino" : order.status === "preparing" ? "Preparando" : order.status === "confirmed" ? "Confirmado" : "Pendiente"}</span></div>
+      <OrderStatusMessage status={order.status}/>
       <strong className={styles.orderTotal}>{Number(order.total).toLocaleString("es-CO")} COP</strong>
       <p>{(orderItems ?? []).filter((item) => item.order_id === order.id).map((item) => `${item.product_name}${item.variant_label ? ` (${item.variant_label})` : ""} × ${item.quantity}`).join(" · ")}</p>
       <p>{order.delivery_zone_name} · {order.payment_method === "breb_transfer" ? "Transferencia Bre-B" : "Contraentrega"}</p>
