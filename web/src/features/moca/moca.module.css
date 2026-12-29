@@ -1,6 +1,12 @@
-.visit{position:fixed;right:22px;bottom:18px;width:92px;height:105px;z-index:40;pointer-events:none;user-select:none;animation:mocaVisit 950ms ease-out both}
-.sprite{display:block;width:100%;height:100%;background-image:url("/images/moca/moca-motion.webp");background-repeat:no-repeat;background-size:600% 100%;animation:mocaFrames 760ms steps(5,end) both}
+.visit{position:fixed;right:22px;bottom:18px;width:92px;height:105px;z-index:40;pointer-events:none;user-select:none;animation:mocaVisit 1900ms ease-out both}
+.sprite{position:relative;z-index:1;display:block;width:100%;height:100%;background-image:url("/images/moca/moca-motion.webp");background-repeat:no-repeat;background-size:600% 100%;animation:mocaFrames 760ms steps(5,end) both}
+.paw{position:absolute;left:62.14%;top:42.19%;width:26.43%;height:30%;background:url("/images/moca/moca-paw.webp") center/contain no-repeat;transform-origin:10% 95%;animation:mocaPaw 1900ms ease-in-out both}
 @keyframes mocaFrames{from{background-position:0% 0}to{background-position:100% 0}}
-@keyframes mocaVisit{0%{opacity:0;transform:translateX(-48px)}10%{opacity:1}78%{opacity:1;transform:translateX(0)}100%{opacity:0;transform:translateX(4px)}}
+@keyframes mocaVisit{0%{opacity:0;transform:translateX(-48px)}9%{opacity:1}38%{opacity:1;transform:translateX(0)}88%{opacity:1}100%{opacity:0;transform:translateX(4px)}}
+@keyframes mocaPaw{0%,40%{opacity:0;transform:rotate(55deg) scale(.65)}45%{opacity:1;transform:rotate(50deg) scale(.7)}56%{opacity:1;transform:rotate(0) scale(1)}64%{transform:rotate(-8deg)}72%{transform:rotate(0)}83%{opacity:1;transform:rotate(50deg) scale(.7)}88%,100%{opacity:0;transform:rotate(55deg) scale(.65)}}
+.celebration{position:fixed;left:50%;top:50%;width:min(330px,78vw);aspect-ratio:520/430;z-index:60;border:1px solid #987344;border-radius:15px;overflow:hidden;box-shadow:0 12px 45px #0009;pointer-events:none;user-select:none;animation:celebrate 1450ms ease-out both}
+.purchaseFrames{display:block;width:100%;height:100%;background:url("/images/moca/moca-purchase.webp") 0 0/600% 100% no-repeat;animation:purchaseFrames 1150ms steps(5,end) both}
+@keyframes purchaseFrames{from{background-position:0% 0}to{background-position:100% 0}}
+@keyframes celebrate{0%{opacity:0;transform:translate(-50%,-46%) scale(.96)}8%,86%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) scale(.98)}}
 @media(max-width:600px){.visit{right:12px;bottom:12px;width:72px;height:82px}}
-@media(prefers-reduced-motion:reduce){.visit{display:none;animation:none}.sprite{animation:none}}
+@media(prefers-reduced-motion:reduce){.visit,.celebration{display:none;animation:none}.sprite,.paw,.purchaseFrames{animation:none}}

@@ -10,7 +10,7 @@ function MocaVisit() {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (reducedMotion.matches) return;
     setVisible(true);
-    const timer = window.setTimeout(() => setVisible(false), 1050);
+    const timer = window.setTimeout(() => setVisible(false), 1950);
     const onPreferenceChange = () => { if (reducedMotion.matches) setVisible(false); };
     reducedMotion.addEventListener("change", onPreferenceChange);
     return () => {
@@ -18,7 +18,7 @@ function MocaVisit() {
       reducedMotion.removeEventListener("change", onPreferenceChange);
     };
   }, []);
-  return visible ? <div className={styles.visit} aria-hidden="true"><span className={styles.sprite}/></div> : null;
+  return visible ? <div className={styles.visit} aria-hidden="true"><span className={styles.paw}/><span className={styles.sprite}/></div> : null;
 }
 
 export function MocaJourney() {
