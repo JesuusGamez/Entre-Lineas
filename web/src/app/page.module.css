@@ -25,3 +25,14 @@
 .foundationSymbol{display:grid;place-items:center;width:72px;height:72px;border:1px solid #84683b;border-radius:50%;background:#302313;color:#e6c185;flex:none}.foundationSymbol svg{width:38px;height:38px}
 .foundationFeature p{margin:0 0 5px;font-size:10px;letter-spacing:.19em;font-weight:700;color:#dcb578}.foundationFeature h2{margin:0 0 5px;font:500 clamp(22px,3vw,35px) Georgia,serif}.foundationFeature span{font-size:14px;color:#d6c8b2}.foundationFeature>a{margin-left:auto;white-space:nowrap;padding:11px 18px;border:1px solid #987843;border-radius:999px;color:#f0cd91;text-decoration:none;font-size:13px}.foundationFeature>a:hover{background:#49351d}
 @media(max-width:660px){.foundationFeature{flex-wrap:wrap;gap:13px;padding:18px}.foundationSymbol{width:48px;height:48px}.foundationSymbol svg{width:26px;height:26px}.foundationFeature>div:nth-child(2){flex:1;min-width:150px}.foundationFeature>a{margin-left:0}}
+
+@media(max-width:660px){
+  .slide.mocaSlide{background-size:cover,auto 74%;background-position:center,right top;background-repeat:no-repeat;background-color:#100f0d}
+  .hero:has(.mocaSlide.active) .heroCopy{top:auto;bottom:33px;left:5%;width:55%;transform:none;text-align:left}
+  .hero:has(.mocaSlide.active) .heroMark{display:none}
+  .hero:has(.mocaSlide.active) .heroCopy h1{font-size:18px;letter-spacing:.12em}
+  .hero:has(.mocaSlide.active) .concept{font-size:9px;letter-spacing:.2em}
+  .hero:has(.mocaSlide.active) .heroDesc{margin:8px 0;font-size:11px}
+  .hero:has(.mocaSlide.active) .goldButton{font-size:10px;padding:7px 10px;gap:5px}
+  .hero:has(.mocaSlide.active)::after{background:linear-gradient(90deg,#100f0d 0%,#100f0d9c 35%,transparent 76%)}
+}

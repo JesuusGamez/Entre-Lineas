@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import { MocaJourney } from "@/features/moca/MocaJourney";
 import type { Metadata } from "next";
 import "./globals.css";
 import { NotificationSoundListener } from "@/features/shop/NotificationSound";
@@ -11,7 +13,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="es">
-      <body><ShopStateProvider><NotificationSoundListener/>{children}</ShopStateProvider></body>
+      <body><ShopStateProvider><NotificationSoundListener/><Suspense fallback={null}><MocaJourney/></Suspense>{children}</ShopStateProvider></body>
     </html>
   );
 }
