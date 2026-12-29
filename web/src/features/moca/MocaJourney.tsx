@@ -18,7 +18,7 @@ function MocaVisit() {
       reducedMotion.removeEventListener("change", onPreferenceChange);
     };
   }, []);
-  return visible ? <div className={styles.visit} aria-hidden="true"><span className={styles.paw}/><span className={styles.sprite}/></div> : null;
+  return visible ? <div className={styles.visit} aria-hidden="true"><span className={styles.sprite}/></div> : null;
 }
 
 export function MocaJourney() {

@@ -26,10 +26,6 @@ async function prepareCelebration() {
   await sharp({create:{width:3120,height:430,channels:3,background:"#1b0d11"}})
     .composite(layers).webp({quality:88}).toFile(path.join(output,"moca-purchase.webp"));
 
-  const panel = await sharp(source).extract({left:520,top:455,width:490,height:435}).png().toBuffer();
-  const mask = Buffer.from(`<svg width="490" height="435"><path fill="white" d="M307 180 C307 163 320 148 337 143 C351 140 365 149 369 162 C373 176 361 193 349 207 L321 245 Q310 259 291 255 L284 241 Q298 219 302 201 Z"/></svg>`);
-  const masked = await sharp(panel).ensureAlpha().composite([{input:mask,blend:"dest-in"}]).png().toBuffer();
-  await sharp(masked).extract({left:282,top:138,width:94,height:122})
-    .webp({lossless:true}).toFile(path.join(output,"moca-paw.webp"));
+
 }
 prepareCelebration().catch(error => { console.error(error); process.exitCode=1; });
