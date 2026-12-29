@@ -28,11 +28,4 @@
 
 @media(max-width:660px){
   .slide.mocaSlide{background-size:cover,auto 74%;background-position:center,right top;background-repeat:no-repeat;background-color:#100f0d}
-  .hero:has(.mocaSlide.active) .heroCopy{top:auto;bottom:33px;left:5%;width:55%;transform:none;text-align:left}
-  .hero:has(.mocaSlide.active) .heroMark{display:none}
-  .hero:has(.mocaSlide.active) .heroCopy h1{font-size:18px;letter-spacing:.12em}
-  .hero:has(.mocaSlide.active) .concept{font-size:9px;letter-spacing:.2em}
-  .hero:has(.mocaSlide.active) .heroDesc{margin:8px 0;font-size:11px}
-  .hero:has(.mocaSlide.active) .goldButton{font-size:10px;padding:7px 10px;gap:5px}
-  .hero:has(.mocaSlide.active)::after{background:linear-gradient(90deg,#100f0d 0%,#100f0d9c 35%,transparent 76%)}
 }
